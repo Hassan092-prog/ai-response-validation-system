@@ -211,9 +211,49 @@ docker compose up --build -d
 * **Web Application:** `http://localhost:8005`
 * **Swagger API Documentation:** `http://localhost:8005/docs`
 
+> Docker remains fully supported and is exercised by the GitHub Actions CI smoke build.
+
 ---
 
-### 3. Run Manually (Local Development)
+### 3. Production Deployment (Native Linux: systemd + Nginx)
+For bare-metal / VM Linux deployments without Docker overhead, deploy directly using the versioned artifacts in [`deploy/`](deploy/) and [`run_server.sh`](run_server.sh):
+
+#### Prerequisites
+* **Python 3.12** with a populated virtual environment (`python3 -m venv venv && ./venv/bin/pip install -r requirements.txt`) and configured `.env`
+* **Node.js 22+** (e.g., in `~/.local/bin` or system `PATH`)
+* **Nginx** with a valid TLS certificate matching your server domain
+
+#### Steps
+1. **Build the production frontend bundle:**
+   ```bash
+   ./scripts/build_frontend.sh
+   ```
+2. **Install and enable the systemd user service (no `sudo` required):**
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cp deploy/systemd/ai-validation.service ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now ai-validation
+   ```
+3. **Enable lingering so the user service persists across logouts and reboots:**
+   ```bash
+   sudo loginctl enable-linger "$USER"
+   ```
+4. **Install and reload the Nginx reverse proxy:**
+   ```bash
+   sudo cp deploy/nginx/ai-validation.conf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co
+   sudo ln -sf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co /etc/nginx/sites-enabled/ai-validation.alphalabs.nurexia.co
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+5. **Verify service health:**
+   ```bash
+   curl -s http://127.0.0.1:8005/api/health
+   ```
+
+---
+
+### 4. Run Manually (Local Development)
 
 #### Terminal 1 — Backend (FastAPI):
 ```bash

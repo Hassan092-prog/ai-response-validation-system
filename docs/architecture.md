@@ -196,7 +196,9 @@ flowchart TD
 
 ---
 
-## 5. Deployment Architecture (Docker)
+## 5. Deployment Architecture
+
+### 5.1 Containerized Deployment (Docker)
 
 ```text
 ┌────────────────────────────────────────────────────────┐
@@ -219,3 +221,21 @@ flowchart TD
 ```
 - **Unified Port 8005:** Eliminates CORS configurations and simplifies reverse-proxy setups.
 - **Dynamic Port Support:** Evaluates `${PORT:-8005}` for seamless portability across cloud platforms (Render, Railway, Heroku).
+
+### 5.2 Native Production Deployment (systemd + Nginx)
+
+For bare-metal Ubuntu hosts, the application runs natively without container runtime overhead:
+
+```text
+Client ──HTTPS (443)──▶ Nginx (TLS, 50M body, 300s proxy timeouts)
+                          │
+                          ▼ HTTP (127.0.0.1:8005, proxy headers + WebSocket upgrade)
+                    uvicorn backend.api.main:app (systemd user service via run_server.sh)
+                          │
+                          ├──▶ SQLite (data/evaluations.db)
+                          └──▶ ChromaDB (data/chroma_db/)
+```
+
+- **Process Supervision:** [`deploy/systemd/ai-validation.service`](../deploy/systemd/ai-validation.service) invokes [`run_server.sh`](../run_server.sh) under a lingering systemd user session (`systemctl --user`), keeping the service active across reboots without root privileges.
+- **Reverse Proxy:** [`deploy/nginx/ai-validation.conf`](../deploy/nginx/ai-validation.conf) terminates TLS on port 443, redirects HTTP (80) to HTTPS, supports conditional WebSocket upgrades via `$connection_upgrade`, allows `50M` uploads, and configures `300s` timeouts for long-running batch evaluations.
+- **Frontend Assets:** Compiled locally into `frontend/dist/` using [`scripts/build_frontend.sh`](../scripts/build_frontend.sh) and served directly by FastAPI on `127.0.0.1:8005`.
