@@ -1,11 +1,39 @@
+name: ai-validation
+
 services:
   ai-validation:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
+    image: ai-validation:1.0.0
     container_name: ai-validation
-    ports:
-      - "8005:8005"
+    restart: unless-stopped
+    init: true
     env_file:
       - .env
-    restart: unless-stopped
+    environment:
+      PORT: "8005"                      # overrides any PORT in .env so the mapping below always matches
+      FORWARDED_ALLOW_IPS: 172.30.5.1   # only trust X-Forwarded-* from the Docker gateway (host nginx)
+    ports:
+      - "127.0.0.1:8005:8005"
+    volumes:
+      - data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.5.0/24
+          gateway: 172.30.5.1
+
+volumes:
+  data:
+    name: ai-validation-data

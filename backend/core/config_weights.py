@@ -1,7 +1,8 @@
 import os
 import json
 
-WEIGHTS_FILE = os.path.join(os.path.dirname(__file__), "weights.json")
+# ARVS_WEIGHTS_FILE lets a container store weights on the data volume. Default unchanged.
+WEIGHTS_FILE = os.getenv("ARVS_WEIGHTS_FILE", os.path.join(os.path.dirname(__file__), "weights.json"))
 
 def get_global_weights():
     if os.path.exists(WEIGHTS_FILE):

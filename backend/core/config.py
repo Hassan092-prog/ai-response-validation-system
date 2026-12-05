@@ -5,7 +5,8 @@ from pathlib import Path
 # Base directories
 # .parent goes to core/, .parent goes to backend/, .parent goes to root
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = BASE_DIR / "data"
+# ARVS_DATA_DIR lets a container keep data on a mounted volume. Default unchanged.
+DATA_DIR = Path(os.getenv("ARVS_DATA_DIR", str(BASE_DIR / "data")))
 
 # Create data dir if it doesn't exist
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -23,19 +24,21 @@ CHUNK_SIZE = 512
 CHUNK_OVERLAP = 50
 
 # Logging Configuration
-LOG_FILE = BASE_DIR / "app.log"
+# ARVS_LOG_FILE="" disables the file log (stdout only, e.g. in Docker). Default unchanged.
+_log_file_setting = os.getenv("ARVS_LOG_FILE", str(BASE_DIR / "app.log"))
+LOG_FILE = Path(_log_file_setting) if _log_file_setting.strip() else None
+_log_handlers = [logging.StreamHandler()]
+if LOG_FILE:
+    _log_handlers.insert(0, logging.FileHandler(LOG_FILE))
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[
-        logging.FileHandler(LOG_FILE),
-        logging.StreamHandler()
-    ],
+    handlers=_log_handlers,
     force=True
 )
 logger = logging.getLogger("AI-Response-Validation")
 logger.setLevel(logging.INFO)
-if not any(isinstance(h, logging.FileHandler) for h in logger.handlers):
+if LOG_FILE and not any(isinstance(h, logging.FileHandler) for h in logger.handlers):
     file_handler = logging.FileHandler(LOG_FILE)
     file_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
     logger.addHandler(file_handler)

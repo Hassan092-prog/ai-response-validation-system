@@ -1,0 +1,4 @@
+# Knowledge Base: vector store + embeddings. Docker installs torch from the CPU-only index.
+chromadb==1.5.9
+sentence-transformers==6.3.0
+torch==2.15.0
