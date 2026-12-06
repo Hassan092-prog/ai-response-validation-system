@@ -2,3 +2,4 @@
 chromadb==1.5.9
 sentence-transformers==6.3.0
 torch==2.15.0
+filelock>=4.3.0   # CVE fixes; transitive via huggingface_hub/torch
