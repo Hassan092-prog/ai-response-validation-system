@@ -201,41 +201,40 @@ flowchart TD
 ### 5.1 Containerized Deployment (Docker)
 
 ```text
-┌────────────────────────────────────────────────────────┐
-│               Multi-Stage Docker Build                 │
-├────────────────────────────────────────────────────────┤
-│ Stage 1: Build Frontend (Node.js 20-alpine)            │
-│   ├── Run npm install & npm run build                  │
-│   └── Outputs compiled static assets: /app/dist        │
-├────────────────────────────────────────────────────────┤
-│ Stage 2: Production Container (Python 3.12-slim)       │
-│   ├── Install Python dependencies (FastAPI, Pytest)   │
-│   ├── Copy backend code & scripts                      │
-│   ├── Copy static assets from Stage 1 into backend     │
-│   └── Mount StaticFiles: app.mount("/", StaticFiles)   │
-├────────────────────────────────────────────────────────┤
-│ Unified Single-Port Execution:                         │
-│   EXPOSE 8005                                          │
-│   CMD: uvicorn backend.api.main:app --port ${PORT:-8005}│
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                  Multi-Stage Docker Build                    │
+├──────────────────────────────────────────────────────────────┤
+│ Stage 1: Frontend (node:22-alpine)                           │
+│   └── npm ci && npm run build  ->  frontend/dist             │
+├──────────────────────────────────────────────────────────────┤
+│ Stage 2: Python builder (python:3.12-slim, compilers here)   │
+│   ├── pip install requirements.txt + requirements-kb.txt     │
+│   └── Bake the ONNX all-MiniLM-L6-v2 model into /opt/models  │
+├──────────────────────────────────────────────────────────────┤
+│ Stage 3: Runtime (python:3.12-slim, no compilers)            │
+│   ├── Copy the venv, the model, backend/, scripts/, dist/    │
+│   ├── Non-root user (uid 1000), healthcheck on /api/health   │
+│   └── CMD: uvicorn backend.api.main:app --port ${PORT:-8005} │
+└──────────────────────────────────────────────────────────────┘
 ```
-- **Unified Port 8005:** Eliminates CORS configurations and simplifies reverse-proxy setups.
-- **Dynamic Port Support:** Evaluates `${PORT:-8005}` for seamless portability across cloud platforms (Render, Railway, Heroku).
+- **Unified Port 8005:** FastAPI serves the API and the built React app, so no CORS setup is needed and the reverse proxy has a single upstream.
+- **Offline and read-only at runtime:** the embedding model is baked in, the root filesystem is read-only, and all writable state lives in the `ai-validation-data` volume (`/app/data`).
+- **Dynamic Port Support:** Evaluates `${PORT:-8005}` for portability across container platforms.
 
-### 5.2 Native Production Deployment (systemd + Nginx)
-
-For bare-metal Ubuntu hosts, the application runs natively without container runtime overhead:
+### 5.2 Production Deployment (Docker behind host Nginx)
 
 ```text
-Client ──HTTPS (443)──▶ Nginx (TLS, 50M body, 300s proxy timeouts)
-                          │
-                          ▼ HTTP (127.0.0.1:8005, proxy headers + WebSocket upgrade)
-                    uvicorn backend.api.main:app (systemd user service via run_server.sh)
-                          │
-                          ├──▶ SQLite (data/evaluations.db)
-                          └──▶ ChromaDB (data/chroma_db/)
+Client ──HTTPS──▶ Front door (Cloudflare Tunnel or WireGuard reverse proxy; TLS ends here)
+                    │
+                    ▼ HTTP
+              Host Nginx (basic auth, per-IP rate limits on LLM routes, LAN-only docs,
+                    │      X-Forwarded-For overwritten, 50M uploads, 300s timeouts)
+                    ▼ HTTP 127.0.0.1:8005
+              Docker container ai-validation (non-root, read-only root fs, init,
+                    │                         2 CPU / 2 GB memory / 256 pids)
+                    └──▶ Volume ai-validation-data: evaluations.db, chroma_db/, weights.json
 ```
 
-- **Process Supervision:** [`deploy/systemd/ai-validation.service`](../deploy/systemd/ai-validation.service) invokes [`run_server.sh`](../run_server.sh) under a lingering systemd user session (`systemctl --user`), keeping the service active across reboots without root privileges.
-- **Reverse Proxy:** [`deploy/nginx/ai-validation.conf`](../deploy/nginx/ai-validation.conf) terminates TLS on port 443, redirects HTTP (80) to HTTPS, supports conditional WebSocket upgrades via `$connection_upgrade`, allows `50M` uploads, and configures `300s` timeouts for long-running batch evaluations.
-- **Frontend Assets:** Compiled locally into `frontend/dist/` using [`scripts/build_frontend.sh`](../scripts/build_frontend.sh) and served directly by FastAPI on `127.0.0.1:8005`.
+- **Site config:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](../deploy/nginx/ai-validation.alphalabs.nurexia.co.conf), with a switchable real-client-IP block for the WireGuard proxy or Cloudflare Tunnel.
+- **Trusted proxy:** uvicorn trusts `X-Forwarded-*` headers only from the compose network gateway (`FORWARDED_ALLOW_IPS=172.30.5.1`).
+- **Backups:** [`scripts/backup_data.sh`](../scripts/backup_data.sh) runs daily from a systemd user timer: online SQLite backup of the volume, integrity check, 7-day retention.

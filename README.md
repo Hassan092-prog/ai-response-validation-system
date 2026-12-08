@@ -215,41 +215,20 @@ docker compose up --build -d
 
 ---
 
-### 3. Production Deployment (Native Linux: systemd + Nginx)
-For bare-metal / VM Linux deployments without Docker overhead, deploy directly using the versioned artifacts in [`deploy/`](deploy/) and [`run_server.sh`](run_server.sh):
+### 3. Production Deployment (Docker + host Nginx)
+Production runs only the Docker container; nothing runs natively on the host.
 
-#### Prerequisites
-* **Python 3.12** with a populated virtual environment (`python3 -m venv venv && ./venv/bin/pip install -r requirements.txt`) and configured `.env`
-* **Node.js 22+** (e.g., in `~/.local/bin` or system `PATH`)
-* **Nginx** with a valid TLS certificate matching your server domain
-
-#### Steps
-1. **Build the production frontend bundle:**
+* **Container:** `docker compose up -d --build` publishes the app on `127.0.0.1:8005` only. It runs as a non-root user with a read-only root filesystem, all capabilities dropped, `init`, and CPU / memory / pids limits (see [`docker-compose.yml`](docker-compose.yml)).
+* **Data:** the named volume `ai-validation-data` holds `evaluations.db`, `chroma_db/` and `weights.json`.
+* **Embeddings:** `all-MiniLM-L6-v2` (ONNX, via ChromaDB) is baked into the image, so the container never downloads a model at runtime.
+* **Backups:** [`scripts/backup_data.sh`](scripts/backup_data.sh) takes an online SQLite backup of the volume into a dated `.tar.gz` with an integrity check and 7-day retention. Run it daily from a systemd user timer.
+* **Reverse proxy:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](deploy/nginx/ai-validation.alphalabs.nurexia.co.conf) adds HTTP basic auth, per-IP rate limits on the LLM-spending routes, LAN-only API docs, and overwrites `X-Forwarded-For`. TLS is terminated at the front door (Cloudflare Tunnel or a WireGuard reverse proxy). First create the htpasswd file and enable one mode in the file's REAL CLIENT IP block, then:
    ```bash
-   ./scripts/build_frontend.sh
+   sudo cp deploy/nginx/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co
+   sudo ln -s /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
    ```
-2. **Install and enable the systemd user service (no `sudo` required):**
-   ```bash
-   mkdir -p ~/.config/systemd/user
-   cp deploy/systemd/ai-validation.service ~/.config/systemd/user/
-   systemctl --user daemon-reload
-   systemctl --user enable --now ai-validation
-   ```
-3. **Enable lingering so the user service persists across logouts and reboots:**
-   ```bash
-   sudo loginctl enable-linger "$USER"
-   ```
-4. **Install and reload the Nginx reverse proxy:**
-   ```bash
-   sudo cp deploy/nginx/ai-validation.conf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co
-   sudo ln -sf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co /etc/nginx/sites-enabled/ai-validation.alphalabs.nurexia.co
-   sudo nginx -t
-   sudo systemctl reload nginx
-   ```
-5. **Verify service health:**
-   ```bash
-   curl -s http://127.0.0.1:8005/api/health
-   ```
+* **Health check:** `curl -s http://127.0.0.1:8005/api/health`
 
 ---
 
