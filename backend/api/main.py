@@ -635,7 +635,7 @@ def get_kb_status():
             status_code=503,
             content={
                 "available": False,
-                "reason": "ChromaDB or SentenceTransformers is not available on this deployment tier."
+                "reason": "ChromaDB or the embedding model is not available on this deployment tier."
             }
         )
     collection = get_kb_collection()

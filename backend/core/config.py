@@ -18,6 +18,8 @@ DATABASE_URL = f"sqlite:///{SQLITE_DB_PATH}"
 # ChromaDB Configurations
 CHROMA_DB_DIR = DATA_DIR / "chroma_db"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+# Folder with Chroma's ONNX copy of the model; empty = Chroma's default cache (~/.cache/chroma)
+EMBEDDING_MODEL_DIR = os.getenv("ARVS_EMBEDDING_MODEL_DIR", "")
 
 # Ingestion settings
 CHUNK_SIZE = 512

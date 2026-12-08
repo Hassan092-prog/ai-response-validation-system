@@ -68,3 +68,14 @@ def test_retrieval_returns_results(chroma_collection, embedding_model):
     # Cosine distance for all-MiniLM typically falls under 1.5 for related semantic similarity
     distance = results['distances'][0][0]
     assert distance < 1.5, f"The match distance {distance} is too far!"
+
+
+def test_encode_single_string_matches_list(embedding_model):
+    """encode(str) gives one 384-d vector, the same as encode([str])[0] (sentence-transformers contract)."""
+    if not embedding_model:
+        pytest.skip("Embedding model not available in this test environment.")
+    single = embedding_model.encode("What happens if you crack your knuckles a lot?")
+    batch = embedding_model.encode(["What happens if you crack your knuckles a lot?"])
+    assert single.shape == (384,)
+    assert batch.shape == (1, 384)
+    assert abs(float((single * batch[0]).sum()) - 1.0) < 1e-5

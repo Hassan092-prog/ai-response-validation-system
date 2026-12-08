@@ -1,5 +1,3 @@
-# Knowledge Base: vector store + embeddings. Docker installs torch from the CPU-only index.
+# Knowledge Base: vector store + embeddings (all-MiniLM-L6-v2 via Chroma's bundled ONNX runtime, no torch).
 chromadb==1.5.9
-sentence-transformers==6.3.0
-torch==2.15.0
-filelock>=4.3.2   # CVE fixes; transitive via huggingface_hub/torch
+filelock>=4.3.2   # CVE fixes; transitive via huggingface_hub

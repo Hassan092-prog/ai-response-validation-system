@@ -15,19 +15,18 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt requirements-kb.txt ./
 RUN pip install --upgrade pip \
-    && pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 \
     && pip install -r requirements.txt -r requirements-kb.txt \
     && pip install --upgrade "setuptools>=84.1.0"
-# Bake the embedding model into the image so the runtime can stay offline and read-only
-ENV HF_HOME=/opt/hf
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Bake the ONNX embedding model (SHA-256 checked by Chroma) so the runtime never downloads it
+RUN python -c "from pathlib import Path; from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2 as M; M.DOWNLOAD_PATH = Path('/opt/models/all-MiniLM-L6-v2'); M()(['warm-up'])" \
+    && rm -f /opt/models/all-MiniLM-L6-v2/onnx.tar.gz
 
 # ---- Stage 3: runtime ----
 FROM python:3.12-slim
 RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
-COPY --from=builder /opt/hf /opt/hf
+COPY --from=builder /opt/models /opt/models
 COPY backend/ ./backend/
 COPY scripts/ ./scripts/
 COPY --from=frontend /build/frontend/dist ./frontend/dist
@@ -37,9 +36,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/tmp \
-    HF_HOME=/opt/hf \
     HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
+    ARVS_EMBEDDING_MODEL_DIR=/opt/models/all-MiniLM-L6-v2 \
     ANONYMIZED_TELEMETRY=False \
     ARVS_DATA_DIR=/app/data \
     ARVS_WEIGHTS_FILE=/app/data/weights.json \

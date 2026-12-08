@@ -131,7 +131,7 @@ flowchart TD
 
 ### 2.6 Dynamic Knowledge Base & Retrieval (ChromaDB)
 - **Document Chunking ([`backend/kb/chunking.py`](../backend/kb/chunking.py)):** Sliding-window sentence chunker (500 characters, 50 character overlap) preserving sentence boundaries.
-- **Embeddings:** Local vectorization using `sentence-transformers/all-MiniLM-L6-v2` (384-dimensional dense vectors).
+- **Embeddings:** Local vectorization using `all-MiniLM-L6-v2` (384-dimensional dense vectors), run through Chroma's bundled ONNX runtime (no torch).
 - **Safe Boundary Retrieval:** Binds retrieval queries to `min(top_k, collection_chunk_count)` to prevent ChromaDB index out-of-bounds exceptions.
 
 ### 2.7 Regression Benchmarking & Webhook CI Engine
