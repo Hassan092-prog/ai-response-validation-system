@@ -222,10 +222,10 @@ Production runs only the Docker container; nothing runs natively on the host.
 * **Data:** the named volume `ai-validation-data` holds `evaluations.db`, `chroma_db/` and `weights.json`.
 * **Embeddings:** `all-MiniLM-L6-v2` (ONNX, via ChromaDB) is baked into the image, so the container never downloads a model at runtime.
 * **Backups:** [`scripts/backup_data.sh`](scripts/backup_data.sh) takes an online SQLite backup of the volume into a dated `.tar.gz` with an integrity check and 7-day retention. Run it daily from a systemd user timer.
-* **Reverse proxy:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](deploy/nginx/ai-validation.alphalabs.nurexia.co.conf) adds HTTP basic auth, per-IP rate limits on the LLM-spending routes, LAN-only API docs, and overwrites `X-Forwarded-For`. TLS is terminated at the front door (Cloudflare Tunnel or a WireGuard reverse proxy). First create the htpasswd file and enable one mode in the file's REAL CLIENT IP block, then:
+* **Reverse proxy:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](deploy/nginx/ai-validation.alphalabs.nurexia.co.conf) adds HTTP basic auth, per-IP rate limits on the LLM-spending routes, LAN-only API docs, and overwrites `X-Forwarded-For`. Traffic arrives from outside WireGuard edge servers; nginx serves HTTPS on 443 with a shared self-signed certificate, and two shared host snippets (`snippets/alphalabs-tls.conf`, `snippets/alphalabs-edges.conf`) hold the TLS settings and the trusted edge peers for the real client IP. With the htpasswd file in place (`/etc/nginx/htpasswd/ai-validation`), install or update the site with:
    ```bash
-   sudo cp deploy/nginx/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co
-   sudo ln -s /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co /etc/nginx/sites-enabled/
+   sudo cp deploy/nginx/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-available/
+   sudo ln -sf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-enabled/
    sudo nginx -t && sudo systemctl reload nginx
    ```
 * **Health check:** `curl -s http://127.0.0.1:8005/api/health`

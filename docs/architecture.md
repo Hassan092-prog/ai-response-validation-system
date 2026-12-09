@@ -224,10 +224,10 @@ flowchart TD
 ### 5.2 Production Deployment (Docker behind host Nginx)
 
 ```text
-Client ──HTTPS──▶ Front door (Cloudflare Tunnel or WireGuard reverse proxy; TLS ends here)
+Client ──HTTPS──▶ Public DNS ──▶ WireGuard edge servers (outside)
                     │
-                    ▼ HTTP
-              Host Nginx (basic auth, per-IP rate limits on LLM routes, LAN-only docs,
+                    ▼ HTTPS over the WireGuard tunnel (shared self-signed cert)
+              Host Nginx :443 (basic auth, per-IP rate limits on LLM routes, LAN-only docs,
                     │      X-Forwarded-For overwritten, 50M uploads, 300s timeouts)
                     ▼ HTTP 127.0.0.1:8005
               Docker container ai-validation (non-root, read-only root fs, init,
@@ -235,6 +235,6 @@ Client ──HTTPS──▶ Front door (Cloudflare Tunnel or WireGuard reverse p
                     └──▶ Volume ai-validation-data: evaluations.db, chroma_db/, weights.json
 ```
 
-- **Site config:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](../deploy/nginx/ai-validation.alphalabs.nurexia.co.conf), with a switchable real-client-IP block for the WireGuard proxy or Cloudflare Tunnel.
+- **Site config:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](../deploy/nginx/ai-validation.alphalabs.nurexia.co.conf). The real client IP is taken from `X-Forwarded-For` only when the request comes from one of the WireGuard edge peers (shared `snippets/alphalabs-edges.conf` on the host); the config header notes the Cloudflare Tunnel alternative.
 - **Trusted proxy:** uvicorn trusts `X-Forwarded-*` headers only from the compose network gateway (`FORWARDED_ALLOW_IPS=172.30.5.1`).
 - **Backups:** [`scripts/backup_data.sh`](../scripts/backup_data.sh) runs daily from a systemd user timer: online SQLite backup of the volume, integrity check, 7-day retention.
