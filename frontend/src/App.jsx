@@ -288,7 +288,7 @@ function App() {
     } catch (error) {
       setIsEvaluating(false)
       console.error(error)
-      setStatus({ type: 'error', message: 'Failed to connect to the backend server. Please ensure start.py is running.' })
+      setStatus({ type: 'error', message: 'Failed to connect to the backend server. Please check that the backend is running.' })
     } finally {
       setIsSubmitting(false)
     }
