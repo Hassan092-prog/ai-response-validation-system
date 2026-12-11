@@ -222,7 +222,14 @@ Production runs only the Docker container; nothing runs natively on the host.
 * **Data:** the named volume `ai-validation-data` holds `evaluations.db`, `chroma_db/` and `weights.json`.
 * **Embeddings:** `all-MiniLM-L6-v2` (ONNX, via ChromaDB) is baked into the image, so the container never downloads a model at runtime.
 * **Backups:** [`scripts/backup_data.sh`](scripts/backup_data.sh) takes an online SQLite backup of the volume into a dated `.tar.gz` with an integrity check and 7-day retention. Run it daily from a systemd user timer.
-* **Reverse proxy:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](deploy/nginx/ai-validation.alphalabs.nurexia.co.conf) adds HTTP basic auth, per-IP rate limits on the LLM-spending routes, LAN-only API docs, and overwrites `X-Forwarded-For`. Traffic arrives from outside WireGuard edge servers; nginx serves HTTPS on 443 with a shared self-signed certificate, and two shared host snippets (`snippets/alphalabs-tls.conf`, `snippets/alphalabs-edges.conf`) hold the TLS settings and the trusted edge peers for the real client IP. With the htpasswd file in place (`/etc/nginx/htpasswd/ai-validation`), install or update the site with:
+* **Sign-in (invite-only):** the app has its own login page (email + password, and optionally "Continue with Google"). There is no public sign-up: only people you add can sign in. Every `/api/*` route except `/api/health` and `/api/auth/*` needs a signed-in session (an HttpOnly, Secure, SameSite=Lax cookie; only its hash is stored). Scripts and CI can still use the `X-API-KEY` header when `ARVS_API_KEY` is set. Manage people inside the container (passwords are typed at a hidden prompt):
+   ```bash
+   docker exec -it ai-validation python -m backend.manage_users add you@example.com --name "Your Name" --password
+   docker exec -it ai-validation python -m backend.manage_users list
+   # also: set-password, remove-password, disable, enable, signout, remove
+   ```
+   Google sign-in is optional: create an OAuth client (type "Web application") in Google Cloud Console with the redirect URI `https://<your host>/api/auth/google/callback`, then set `ARVS_GOOGLE_CLIENT_ID` and `ARVS_GOOGLE_CLIENT_SECRET` in `.env` (`ARVS_PUBLIC_URL` is set in `docker-compose.yml`). A Google account gets in only if its verified email is on the invite list.
+* **Reverse proxy:** [`deploy/nginx/ai-validation.alphalabs.nurexia.co.conf`](deploy/nginx/ai-validation.alphalabs.nurexia.co.conf) adds per-IP rate limits on the LLM-spending routes and on password sign-in, LAN-only API docs, and overwrites `X-Forwarded-For`. Traffic arrives from outside WireGuard edge servers; nginx serves HTTPS on 443 with a shared self-signed certificate, and two shared host snippets (`snippets/alphalabs-tls.conf`, `snippets/alphalabs-edges.conf`) hold the TLS settings and the trusted edge peers for the real client IP. Install or update the site with:
    ```bash
    sudo cp deploy/nginx/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-available/
    sudo ln -sf /etc/nginx/sites-available/ai-validation.alphalabs.nurexia.co.conf /etc/nginx/sites-enabled/
@@ -243,8 +250,8 @@ pip install -r requirements.txt
 # Run migrations (if needed)
 python scripts/migrate_benchmarks.py
 
-# Start API server
-uvicorn backend.api.main:app --host 0.0.0.0 --port 8005 --reload
+# Start API server (sign-in off for local development; the Vite dev server runs on another port)
+ARVS_AUTH_REQUIRED=false uvicorn backend.api.main:app --host 0.0.0.0 --port 8005 --reload
 ```
 
 #### Terminal 2 — Frontend (React / Vite):

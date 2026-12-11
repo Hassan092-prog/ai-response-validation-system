@@ -7,6 +7,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
+# Existing tests exercise the API without signing in; tests/test_auth.py turns sign-in on.
+os.environ["ARVS_AUTH_REQUIRED"] = "false"
+
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

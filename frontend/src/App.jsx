@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { PlusCircle, History, BarChart3, Moon, Sun, ChevronDown, Paperclip, Download, FileSpreadsheet, FileJson, Eye, EyeOff, Database, ShieldCheck, Inbox, Activity, Zap, RefreshCw, UploadCloud, FileText, X, GitCompare } from 'lucide-react'
+import { PlusCircle, History, BarChart3, Moon, Sun, ChevronDown, Paperclip, Download, FileSpreadsheet, FileJson, Eye, EyeOff, Database, ShieldCheck, Inbox, Activity, Zap, RefreshCw, UploadCloud, FileText, X, GitCompare, LogOut } from 'lucide-react'
 import './App.css'
 import Results from './Results'
 import BatchAnalyticsView from './BatchAnalyticsView'
@@ -9,7 +9,7 @@ import KnowledgeBase from './KnowledgeBase'
 import Benchmarks from './Benchmarks'
 import { API_BASE } from './config'
 
-function App() {
+function App({ user = null, onSignOut = null }) {
   const [formData, setFormData] = useState({
     question: '',
     ai_response: '',
@@ -417,6 +417,20 @@ function App() {
 
         {/* Real-Time Telemetry Footer */}
         <div className="sidebar-footer">
+          {user && (
+            <div className="user-chip">
+              <div className="user-avatar" aria-hidden="true">{(user.name || user.email).charAt(0)}</div>
+              <div className="user-meta">
+                <span className="user-name">{user.name}</span>
+                <span className="user-email">{user.email}</span>
+              </div>
+              {onSignOut && (
+                <button className="signout-btn" onClick={onSignOut} title="Sign out" aria-label="Sign out">
+                  <LogOut size={16} />
+                </button>
+              )}
+            </div>
+          )}
           <div className="telemetry-card">
             <div className="telemetry-header">
               <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>

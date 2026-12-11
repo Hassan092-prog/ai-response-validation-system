@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.sql import func
 from backend.api.database import Base
 
@@ -66,3 +66,30 @@ class GoldenBenchmark(Base):
     # Timestamps
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
+
+class User(Base):
+    """An invited person who may sign in to the web UI (no public sign-up)."""
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(320), unique=True, nullable=False, index=True)  # stored lower-case
+    name = Column(String(200), nullable=True)
+    password_hash = Column(String(255), nullable=True)   # None = Google sign-in only
+    google_sub = Column(String(255), unique=True, nullable=True)  # Google account id, linked on first Google sign-in
+    is_active = Column(Boolean, default=True, nullable=False)
+    failed_logins = Column(Integer, default=0, nullable=False)
+    locked_until = Column(DateTime, nullable=True)
+    last_login_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserSession(Base):
+    """A signed-in browser. Only the SHA-256 of the cookie token is stored."""
+    __tablename__ = "user_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    user_agent = Column(String(300), nullable=True)

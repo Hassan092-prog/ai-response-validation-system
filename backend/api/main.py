@@ -25,6 +25,8 @@ except ImportError:
 
 from backend.api import models, schemas, database, kb_schemas, benchmark_schemas
 from backend.api.auth import require_api_key
+from backend.api.security import require_user
+from backend.api.auth_routes import router as auth_router
 from backend.core import config
 from backend.core.config import logger
 from backend.core.orchestrator import process_evaluation_task
@@ -41,7 +43,9 @@ logger.info("Database tables verified/created.")
 
 app = FastAPI(
     title="AI Response Validation API",
-    description="Backend API for AI Response Validation System"
+    description="Backend API for AI Response Validation System",
+    # Every API route needs a signed-in user (see backend/api/security.py for the exceptions).
+    dependencies=[Depends(require_user)],
 )
 
 app.add_middleware(
@@ -60,6 +64,8 @@ async def log_requests(request: Request, call_next):
     formatted_process_time = '{0:.2f}'.format(process_time)
     logger.info(f"path={request.url.path} method={request.method} status_code={response.status_code} process_time={formatted_process_time}ms")
     return response
+
+app.include_router(auth_router)
 
 @app.get("/api/health")
 def health_check():

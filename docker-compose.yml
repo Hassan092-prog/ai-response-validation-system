@@ -14,6 +14,7 @@ services:
     environment:
       PORT: "8005"                      # overrides any PORT in .env so the mapping below always matches
       FORWARDED_ALLOW_IPS: 172.30.5.1   # only trust X-Forwarded-* from the Docker gateway (host nginx)
+      ARVS_PUBLIC_URL: https://ai-validation.alphalabs.nurexia.co   # used for Google's sign-in redirect URL
     ports:
       - "127.0.0.1:8005:8005"
     volumes:

@@ -21,6 +21,20 @@ EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 # Folder with Chroma's ONNX copy of the model; empty = Chroma's default cache (~/.cache/chroma)
 EMBEDDING_MODEL_DIR = os.getenv("ARVS_EMBEDDING_MODEL_DIR", "")
 
+# Sign-in (web UI). On by default; set ARVS_AUTH_REQUIRED=false only for local development.
+def _env_flag(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() not in ("0", "false", "no", "off")
+
+AUTH_REQUIRED = _env_flag("ARVS_AUTH_REQUIRED", True)
+COOKIE_SECURE = _env_flag("ARVS_COOKIE_SECURE", True)   # cookie only sent over HTTPS (and http://localhost)
+SESSION_DAYS = int(os.getenv("ARVS_SESSION_DAYS", "7"))
+PUBLIC_URL = os.getenv("ARVS_PUBLIC_URL", "").strip().rstrip("/")  # e.g. https://ai-validation.example.com
+GOOGLE_CLIENT_ID = os.getenv("ARVS_GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.getenv("ARVS_GOOGLE_CLIENT_SECRET", "").strip()
+
 # Ingestion settings
 CHUNK_SIZE = 512
 CHUNK_OVERLAP = 50

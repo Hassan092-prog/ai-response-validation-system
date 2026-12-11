@@ -227,7 +227,7 @@ flowchart TD
 Client ──HTTPS──▶ Public DNS ──▶ WireGuard edge servers (outside)
                     │
                     ▼ HTTPS over the WireGuard tunnel (shared self-signed cert)
-              Host Nginx :443 (basic auth, per-IP rate limits on LLM routes, LAN-only docs,
+              Host Nginx :443 (per-IP rate limits on LLM routes and sign-in, LAN-only docs,
                     │      X-Forwarded-For overwritten, 50M uploads, 300s timeouts)
                     ▼ HTTP 127.0.0.1:8005
               Docker container ai-validation (non-root, read-only root fs, init,
