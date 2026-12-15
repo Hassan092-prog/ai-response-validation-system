@@ -23,3 +23,6 @@ Thumbs.db
 *.log
 .coverage
 htmlcov/
+
+# Personal interview notes (lists known weaknesses); keep out of the public repo
+interview-prep/
