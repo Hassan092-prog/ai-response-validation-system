@@ -14,9 +14,9 @@
 **An enterprise-grade, model-agnostic LLM evaluation and hallucination detection platform.**  
 *Originally developed as the Capstone Project for **Infosys Springboard Internship 7.0**, and subsequently engineered into a full-scale automated CI/CD regression benchmarking and MLOps validation suite.*
 <br>
-<a href="[YOUTUBE_LINK](https://www.youtube.com/watch?v=h2YFQoDnc7U)"><img src="docs/demo.gif" alt="Validation AI demo: four AI judges catch a hallucinated claim and flag it at sentence level" width="800"></a>
+<a href="https://www.youtube.com/watch?v=h2YFQoDnc7U"><img src="docs/demo.gif" alt="Validation AI demo: four AI judges catch a hallucinated claim and flag it at sentence level" width="800"></a>
 
-<b>▶ Full demo video: <a href="[YOUTUBE_LINK](https://www.youtube.com/watch?v=h2YFQoDnc7U)">YOUTUBE_LINK</a></b>
+<b>▶ Full demo video: <a href="https://www.youtube.com/watch?v=h2YFQoDnc7U">YOUTUBE_LINK</a></b>
 </div>
 
 ---
