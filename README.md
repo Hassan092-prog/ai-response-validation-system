@@ -16,7 +16,7 @@
 <br>
 <a href="https://www.youtube.com/watch?v=h2YFQoDnc7U"><img src="docs/demo.gif" alt="Validation AI demo: four AI judges catch a hallucinated claim and flag it at sentence level" width="800"></a>
 
-<b>▶ Full demo video: <a href="https://www.youtube.com/watch?v=h2YFQoDnc7U">YOUTUBE_LINK</a></b>
+<b>▶ Full demo video: <a href="https://www.youtube.com/watch?v=h2YFQoDnc7U">youtu.be/h2YFQoDnc7U</a></b>
 </div>
 
 ---
