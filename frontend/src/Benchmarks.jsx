@@ -1,4 +1,8 @@
-import React, { useState, useEffect } from 'react';
+/**
+ * Benchmarks tab: save a finished batch as a named golden benchmark, list and delete benchmarks,
+ * and compare a newer batch against one to see per-metric changes and a regression verdict.
+ */
+import { useState, useEffect } from 'react';
 import { 
   Award, TrendingUp, TrendingDown, Minus, 
   CheckCircle2, ShieldAlert, ShieldCheck, RefreshCw, Trash2, 

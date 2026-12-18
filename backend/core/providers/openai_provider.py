@@ -1,6 +1,14 @@
+"""OpenAI provider, also usable with any OpenAI-compatible server (vLLM, Together, LocalAI...).
+
+Settings: OPENAI_API_KEY, OPENAI_MODEL (default gpt-4o-mini), OPENAI_BASE_URL.
+The `openai` package is not in requirements.txt (it is imported only when this provider
+is used); install it with `pip install openai` before setting LLM_PROVIDER=openai.
+"""
 import os
-from typing import Any, Dict, Optional
+from typing import Any
+
 from backend.core.config import logger
+
 from .base import BaseLLMProvider, extract_json
 
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
@@ -14,10 +22,10 @@ class OpenAIProvider(BaseLLMProvider):
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
-        model: Optional[str] = None,
-        base_url: Optional[str] = None,
-        client: Optional[Any] = None,
+        api_key: str | None = None,
+        model: str | None = None,
+        base_url: str | None = None,
+        client: Any | None = None,
     ):
         self._api_key = api_key or os.getenv("OPENAI_API_KEY")
         self._model = model or os.getenv("OPENAI_MODEL", DEFAULT_OPENAI_MODEL)
@@ -43,7 +51,7 @@ class OpenAIProvider(BaseLLMProvider):
     def model_name(self) -> str:
         return self._model
 
-    def complete_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+    def complete_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         if not self._api_key and not os.getenv("OPENAI_API_KEY") and not self._base_url:
             raise ValueError(
                 "OPENAI_API_KEY is not set. Please set the OPENAI_API_KEY environment variable "

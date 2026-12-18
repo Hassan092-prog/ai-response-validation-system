@@ -1,4 +1,4 @@
-# Optional dependencies for local offline vector database and sentence-transformer embeddings
+# Everything for local development: the app, the knowledge base (ChromaDB with ONNX embeddings) and test/lint tools.
 -r requirements.txt
 -r requirements-kb.txt
 

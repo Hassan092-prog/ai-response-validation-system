@@ -5,8 +5,8 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render.com-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://ai-response-validation-system-ez6e.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![Pytest](https://img.shields.io/badge/Pytest-78%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Pytest](https://img.shields.io/badge/Pytest-94%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
 [![Ruff](https://img.shields.io/badge/Ruff-0%20Errors-success?style=for-the-badge&logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/)
 [![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
@@ -21,74 +21,82 @@
 
 ---
 
-## 🌟 Executive Summary & Architectural Overview
+## 🌟 Overview
 
-The **AI Response Validation System** is an automated, multi-agent evaluation framework that independently scores and audits AI-generated answers against ground-truth context and reference facts. The system detects factual contradictions, sentence-level hallucinations, topical drift, and missing response facets across multiple LLM providers.
+The **AI Response Validation System** scores an AI-generated answer the way a careful reviewer would. Four LLM "judges" each check one thing (relevance, factual accuracy, completeness and hallucination), each giving a 1–5 score with reasoning. Python code then combines those scores into a 0–100 score and a verdict of **Pass**, **Needs Improvement** or **Fail**. Answers are checked against a reference answer, a source document or a built-in knowledge base, in that order of preference.
 
 ```mermaid
 flowchart TD
-    subgraph Client["Frontend Client (React 18 + Vite)"]
-        UI_Input["Prompt & Context Intake"]
+    subgraph Client["Frontend (React 19 + Vite 8)"]
+        UI_Login["Invite-only Login Page"]
+        UI_Input["Single Evaluation Form"]
         UI_Batch["Batch Processing (CSV)"]
-        UI_KB["Dynamic Knowledge Base UI"]
-        UI_Bench["Benchmarks & CI Dashboard"]
-        UI_Heatmap["Sentence Hallucination Heatmap"]
+        UI_KB["Knowledge Base Manager"]
+        UI_Bench["Benchmarks & Regression"]
+        UI_Heatmap["Sentence-Level Heatmap"]
     end
 
-    subgraph Gateway["API Layer & Security (FastAPI)"]
-        Auth["X-API-KEY Auth Guard"]
-        Router["REST Endpoint Routers"]
-        Cache["SHA-256 Deduplication Cache"]
+    subgraph Gateway["API Layer (FastAPI)"]
+        Auth["Session Sign-in Guard (+ optional X-API-KEY)"]
+        Router["REST Routes"]
+        Cache["SHA-256 Exact-Match Cache"]
     end
 
-    subgraph Engine["Multi-Agent MoE Evaluation Engine"]
-        Orchestrator["Agent Orchestrator"]
+    subgraph Engine["Evaluation Engine"]
+        Orchestrator["Orchestrator (4 judges in parallel)"]
         Judge_Rel["Relevance Judge (20%)"]
         Judge_Acc["Accuracy Judge (40%)"]
         Judge_Comp["Completeness Judge (20%)"]
         Judge_Hal["Hallucination Judge (20%)"]
-        Verdict["Weighted Verdict Aggregator"]
+        Verdict["Weighted Score + Veto Rules (Python)"]
     end
 
-    subgraph Providers["Model-Agnostic LLM Layer"]
-        Factory["Provider Factory + Failover"]
-        Groq["Groq Cloud (Llama 3.3 / GPT-OSS)"]
-        Ollama["Local Ollama (Offline Mode)"]
-        OpenAI["OpenAI / vLLM / Compatible"]
+    subgraph Providers["LLM Provider Layer"]
+        Factory["Provider Factory + Fallback"]
+        Groq["Groq Cloud (default: openai/gpt-oss-120b)"]
+        Ollama["Local Ollama"]
+        OpenAI["OpenAI-compatible APIs"]
     end
 
     subgraph Storage["Persistence & Vectors"]
         DB[(SQLite / SQLAlchemy)]
-        Chroma[(ChromaDB Vector Store)]
-        BenchDB[(Golden Benchmarks)]
+        Chroma[(ChromaDB + MiniLM ONNX embeddings)]
     end
 
-    subgraph CI["CI/CD Webhook & Regression Engine"]
-        HMAC["HMAC-SHA256 Webhook Signer"]
-        Delta["Regression Delta Calculator"]
-        Webhook["External CI Webhook Receiver"]
+    subgraph CI["Regression & Webhooks"]
+        HMAC["HMAC-SHA256 Signed Batch Webhook"]
+        Delta["Golden Benchmark Comparison"]
     end
 
     Client --> Auth --> Router
     Router --> Cache
-    Cache -- Cache Miss --> Orchestrator
-    Cache -- Cache Hit --> Router
+    Cache -- miss --> Orchestrator
+    Cache -- hit --> Router
+    Orchestrator --> Chroma
     Orchestrator --> Judge_Rel & Judge_Acc & Judge_Comp & Judge_Hal
     Judge_Rel & Judge_Acc & Judge_Comp & Judge_Hal --> Factory
     Factory --> Groq & Ollama & OpenAI
     Judge_Rel & Judge_Acc & Judge_Comp & Judge_Hal --> Verdict
     Verdict --> DB
     Router --> Chroma
-    Router --> BenchDB
-    Verdict --> HMAC --> Webhook
-    Verdict --> Delta
+    DB --> Delta
+    DB --> HMAC
 ```
+
+### How a verdict is decided
+
+| Step | Rule (see [`backend/core/scoring.py`](backend/core/scoring.py)) |
+| :--- | :--- |
+| Final score | `(relevance/5)·20 + (accuracy/5)·40 + (completeness/5)·20 + (hallucination/5)·20` with the default weights (editable in the Analytics tab). A hallucination score of 5 means *no* hallucination. |
+| **Fail** | Hallucination score ≤ 2, or accuracy score ≤ 1 (veto rules, whatever the total), or final score < 50 |
+| **Pass** | Final score ≥ 80 |
+| **Needs Improvement** | Anything in between |
+
+A fifth LLM call writes the one-paragraph summary shown with the verdict. The numbers themselves are computed in Python, so the same judge scores always give the same verdict.
 
 ---
 
 ## 🚀 The Two Phases of the Project
-
-This codebase represents a two-epoch engineering journey:
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -98,9 +106,9 @@ This codebase represents a two-epoch engineering journey:
                            │
                            ▼
 ┌────────────────────────────────────────────────────────┐
-│      EPOCH 2: POST-INTERNSHIP ENTERPRISE EVOLUTION     │
-│   Phases 1–5: Automated Testing, Caching, Multi-LLM,   │
-│   Dynamic Knowledge Base & Regression CI/CD Webhooks   │
+│          EPOCH 2: POST-INTERNSHIP EVOLUTION            │
+│   Phases 1–6: Testing, Caching, Multi-LLM, Knowledge   │
+│   Base, Regression Webhooks, Sign-in & Self-Hosting    │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -108,62 +116,58 @@ This codebase represents a two-epoch engineering journey:
 
 ## 🏆 Part I: Core Internship Deliverables (Milestones 1–4)
 
-* **Milestone 1 — Research & RAG Scaffolding:** Initial architecture design, evaluation intake form, benchmark dataset ingestion (`TruthfulQA` & `SQuAD`), chunking, embeddings with `sentence-transformers` (`all-MiniLM-L6-v2`), and ChromaDB vector indexing.
-* **Milestone 2 — Multi-Agent Evaluation Judges:** Built 3 independent judge agents (Relevance, Accuracy, and Hallucination Detection) running concurrently in a thread-pooled orchestrator.
-* **Milestone 3 — Weighted Verdicts & Dual Batch Architecture:** Added the Completeness judge, engineered the composite scoring model (Accuracy 40%, Relevance 20%, Completeness 20%, Hallucination 20%), and introduced a dual-pipeline batch orchestrator with Consolidated Master Prompting to process 50+ row CSVs without hitting API rate limits.
-* **Milestone 4 — Visual Dashboards, PDF Reports & Packaging:** Recharts analytics dashboards, browser-native styled PDF validation reports via `jsPDF`, 7 predefined demonstration test cases, and multi-stage single-port Docker containerization on Render.com.
+* **Milestone 1 — Research & RAG Scaffolding:** Architecture design, evaluation intake form, benchmark dataset ingestion (`TruthfulQA` & `SQuAD`), chunking, `all-MiniLM-L6-v2` embeddings (first with `sentence-transformers`, now the ONNX build bundled with ChromaDB) and ChromaDB vector indexing.
+* **Milestone 2 — Multi-Agent Evaluation Judges:** Three independent judges (Relevance, Accuracy, Hallucination) running concurrently in a thread pool.
+* **Milestone 3 — Weighted Verdicts & Batch Pipeline:** Added the Completeness judge and the weighted scoring model (Accuracy 40%, Relevance 20%, Completeness 20%, Hallucination 20%). Batch rows use one combined "master prompt" per row instead of five calls, with a 5-second pause between rows to stay within the LLM provider's free-tier rate limit.
+* **Milestone 4 — Dashboards, PDF Reports & Packaging:** Recharts analytics dashboards, PDF validation reports generated in the browser with `jsPDF`, 7 ready-made demo test cases, and a multi-stage Docker image serving the UI and API on one port.
 
 ---
 
-## ⚡ Part II: Post-Internship Enterprise Engineering Evolution (Phases 1–5)
+## ⚡ Part II: Post-Internship Engineering (Phases 1–6)
 
-To elevate the system from a polished internship prototype into an **enterprise-operable, model-agnostic MLOps platform**, 5 post-internship engineering phases were implemented and verified:
+### ⚙️ Phase 1: Automated Tests & CI
+- **GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Ruff and pytest (with coverage) for the backend, ESLint and a production build for the frontend, and a Docker smoke build, on every push and PR.
+- **Test suite ([`tests/`](tests/)):** **94 pytest tests** covering the API routes, judges and verdict rules, cache, chunking, retrieval, providers, benchmarks, webhooks and sign-in. They run against an in-memory SQLite database with the LLM mocked, so no API credits are used.
+- **Ruff:** pycodestyle, pyflakes, import sorting, pyupgrade, bugbear and simplify rules, with zero findings (config in [`pyproject.toml`](pyproject.toml)).
 
-### ⚙️ Phase 1: Automated Test Suite & CI/CD Pipeline
-- **Continuous Integration Pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** GitHub Actions workflow executing Ruff linting, test matrices, and container builds on every PR.
-- **Automated Test Suite ([`tests/`](tests/)):** Expanded from a single retrieval test to **78 automated pytest tests** covering API endpoints, judge parsing, database queries, and chunking with in-memory SQLite isolation.
-- **Ruff Static Analysis:** Zero linting errors across all backend, script, and test code.
+### ⚡ Phase 2: Exact-Match Cache
+- **SHA-256 input hashing ([`backend/core/cache.py`](backend/core/cache.py)):** The question, answer, reference and source are normalised (trimmed, whitespace collapsed, lower-cased) and hashed together.
+- **Instant replays:** A repeat of an already-evaluated input copies the earlier result into a new row without any LLM call, saving quota.
+- **Cache analytics:** The cache hit rate appears on the Analytics dashboard.
 
-### ⚡ Phase 2: Caching Engine & Deduplication
-- **Deterministic SHA-256 Hashing ([`backend/core/cache.py`](backend/core/cache.py)):** Generates canonical input hashes across normalized prompt, response, reference, and context.
-- **0-Latency Replay Clones:** Evaluates cache hits in milliseconds without making external LLM calls, saving API quota and reducing latency.
-- **Telemetry & Cache Analytics:** Real-time cache hit rate tracking integrated into the Analytics Dashboard.
+### 🔌 Phase 3: Model-Agnostic LLM Layer
+- **Provider factory ([`backend/core/providers/`](backend/core/providers/)):**
+  - **Groq Cloud** (default, `openai/gpt-oss-120b`, temperature 0.1, JSON mode)
+  - **Ollama** for local or offline models
+  - **OpenAI** or any OpenAI-compatible endpoint (vLLM, Together AI, LocalAI). This needs `pip install openai`, which is not in the default requirements.
+- **Fallback:** If the main provider still fails after its retries, the call is retried once on `LLM_FALLBACK_PROVIDER`.
+- **`GET /api/provider/status`:** Shows which provider and model are active.
 
-### 🔌 Phase 3: Model-Agnostic Multi-Provider LLM Layer
-- **Unified Provider Factory ([`backend/core/providers/factory.py`](backend/core/providers/factory.py)):** Support for:
-  - **Groq Cloud:** High-speed cloud inference (`openai/gpt-oss-120b`, `llama-3.3-70b-versatile`).
-  - **Ollama:** Local/offline inference (`llama3.2:3b`, `mistral`, etc.) for air-gapped environments.
-  - **OpenAI:** OpenAI API or compatible endpoints (vLLM, Together AI, LocalAI).
-- **Runtime Failover:** Graceful fallback to `LLM_FALLBACK_PROVIDER` when primary provider retries are exhausted.
-- **Provider Status API:** Real-time health endpoint at `GET /api/provider/status`.
+### 🗂️ Phase 4: Knowledge Base Management
+- **Ingestion ([`backend/kb/`](backend/kb/)):** PDF, DOCX, TXT and Markdown files are split by a sentence-aware chunker with overlap, embedded, and stored in ChromaDB.
+- **Routes:** status, document list, upload, semantic search and delete (see the API table below).
+- **Frontend tab ([`frontend/src/KnowledgeBase.jsx`](frontend/src/KnowledgeBase.jsx)):** Drag-and-drop upload, document list and a search playground that shows which chunks a query retrieves.
 
-### 🗂️ Phase 4: Dynamic Knowledge Base Management UI
-- **Full Ingestion Pipeline ([`backend/kb/chunking.py`](backend/kb/chunking.py)):** Sliding-window sentence chunker for PDF, DOCX, TXT, and Markdown files.
-- **Management Endpoints:**
-  - `GET /api/kb/status`: ChromaDB connection health.
-  - `GET /api/kb/documents`: Ingested document catalog with chunk counts.
-  - `POST /api/kb/upload`: Direct file upload and vector indexing.
-  - `POST /api/kb/search`: Semantic search with cosine similarity distance scoring.
-  - `DELETE /api/kb/documents/{doc_id}`: Chunk deletion.
-- **Frontend Tab ([`frontend/src/KnowledgeBase.jsx`](frontend/src/KnowledgeBase.jsx)):** Interactive Knowledge Base explorer with drag-and-drop document upload and semantic search playground.
+### 🔗 Phase 5: Regression Benchmarking & Webhooks
+- **Signed webhooks ([`backend/core/webhook.py`](backend/core/webhook.py)):** `POST /api/evaluate/batch` accepts `callback_url` and `webhook_secret`; when the batch finishes, a summary is POSTed with an `X-ARVS-Signature: sha256=<hex>` header.
+- **Golden benchmarks:** Save a batch's averages as a named baseline, then compare a newer batch against it. The verdict is `REGRESSION_DETECTED` if the pass rate drops ≥ 5 points, the average score drops ≥ 5, or the average hallucination score drops ≥ 0.5; `IMPROVED` if the pass rate rises ≥ 2 points and the average score rises ≥ 1; otherwise `STABLE`.
+- **API key ([`backend/api/auth.py`](backend/api/auth.py)):** Batch and benchmark routes also accept an `X-API-KEY` header (checked in constant time) for scripts and CI when `ARVS_API_KEY` is set.
 
-### 🔗 Phase 5: Automated Regression Benchmarking & Webhook CI Integration
-- **HMAC-SHA256 Signed Webhooks ([`backend/core/webhook.py`](backend/core/webhook.py)):** `POST /api/evaluate/batch` accepts `callback_url` and `webhook_secret`. Fires signed callbacks (`X-ARVS-Signature: sha256=<hex>`) upon batch completion.
-- **Golden Benchmarks & Regression Engine ([`backend/api/benchmark_schemas.py`](backend/api/benchmark_schemas.py)):**
-  - Save completed batches as golden baseline benchmarks in `golden_benchmarks` table.
-  - `POST /api/benchmarks/{id}/compare`: Evaluates candidate batches against baselines, calculating per-dimension deltas and automated regression verdicts (`REGRESSION_DETECTED` when pass rate drops by >5%, `IMPROVED`, or `STABLE`).
-- **Constant-Time API Key Security ([`backend/api/auth.py`](backend/api/auth.py)):** `X-API-KEY` protection against timing attacks (`hmac.compare_digest`).
-- **Benchmarks Dashboard ([`frontend/src/Benchmarks.jsx`](frontend/src/Benchmarks.jsx)):** Dedicated "Benchmarks & CI" tab with baseline catalog, comparison runner, and regression delta badges.
+### 🔐 Phase 6: Invite-Only Sign-in & Self-Hosted Deployment
+- **Login page ([`frontend/src/LoginPage.jsx`](frontend/src/LoginPage.jsx)):** Email and password, plus optional "Continue with Google" (OpenID Connect with PKCE). There is no public sign-up; people are added with the `manage_users` command.
+- **Sessions ([`backend/api/security.py`](backend/api/security.py)):** Passwords are hashed with scrypt; the session cookie is HttpOnly, Secure and SameSite=Lax, and only its SHA-256 hash is stored. Accounts lock for a while after repeated wrong passwords, and nginx rate-limits the login route.
+- **Hardened container:** non-root, read-only root filesystem, all capabilities dropped, resource limits, bound to `127.0.0.1` behind nginx, with daily online backups.
 
 ---
 
-## 🎨 Interactive Frontend Highlights
+## 🎨 Frontend Highlights
 
-* **Interactive Sentence-Level Hallucination Heatmap:** Highlights supported claims in green, extrapolations in amber, and hallucinations in red with bidirectional source document illumination.
-* **Real-Time Telemetry & Latency Monitor:** Pulsing header health widget showing live API latency in milliseconds.
-* **Smart Batch Risk Filtering:** 1-click filter pills (`⚠️ Hallucinations Only`, `❌ Failed Only`, `✅ Passed Only`) and in-row claim accordion inspector.
-* **Configurable Weights Sandbox:** Sliders to adjust Accuracy, Relevance, Completeness, and Hallucination penalty weights globally with real-time recalculation.
-* **GitHub-Style Evaluation Calendar:** 365-day density-coded activity heatmap.
+* **Sentence-level hallucination heatmap:** each sentence of the answer is marked supported, unsupported or contradiction; clicking one highlights the matching text in the source.
+* **Live health widget:** the header shows API status and round-trip time, refreshed every 20 seconds.
+* **Batch risk filters:** one-click filters for `⚠️ Hallucinations Only`, `❌ Failed Only` and `✅ Passed Only`, with an expandable row inspector.
+* **Weights editor:** sliders for the four judge weights; new evaluations use the saved weights (existing results keep their scores).
+* **Activity calendar:** a GitHub-style year view of evaluations per day.
+* **Exports:** single results as PDF, JSON or CSV, and the full history as CSV or JSON.
 
 ---
 
@@ -171,54 +175,58 @@ To elevate the system from a polished internship prototype into an **enterprise-
 
 | Domain | Technologies |
 | :--- | :--- |
-| **Frontend** | React 18, Vite, Lucide React, Recharts, jsPDF, jspdf-autotable, diff, pure CSS |
-| **Backend** | FastAPI, Python 3.12, Uvicorn, Pydantic v2, SQLAlchemy, HTTPX |
-| **Database** | SQLite (with WAL mode, composite indexes, and yield-per streaming) |
-| **Vector Store & Embeddings** | ChromaDB, Sentence-Transformers (`all-MiniLM-L6-v2`) |
-| **LLM Providers** | Groq Cloud, Ollama (Local/Offline), OpenAI / vLLM / Compatible |
-| **Testing & Quality** | Pytest (78 tests), Pytest-Cov, Unittest Mock, Ruff Linter, ESLint |
-| **DevOps & Packaging** | Docker (Multi-stage build), Docker Compose, GitHub Actions CI |
+| **Frontend** | React 19, Vite 8, Lucide React, Recharts, jsPDF, jspdf-autotable, diff, plain CSS |
+| **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2, HTTPX |
+| **Database** | SQLite |
+| **Vector store & embeddings** | ChromaDB 1.5 with `all-MiniLM-L6-v2` (ONNX, 384 dimensions, no PyTorch) |
+| **LLM providers** | Groq Cloud, Ollama, OpenAI-compatible APIs |
+| **Testing & quality** | pytest (94 tests), pytest-cov, unittest.mock, Ruff, ESLint |
+| **DevOps** | Docker (multi-stage), Docker Compose, GitHub Actions, nginx |
 
 ---
 
 ## 🚀 Quickstart & Setup Guide
 
 ### 1. Prerequisites & Environment Setup
-Clone the repository and copy the environment configuration:
+Clone the repository and copy the environment template:
 ```bash
 git clone https://github.com/Hassan092-prog/ai-response-validation-system.git
 cd ai-response-validation-system
 cp .env.example .env
 ```
-Edit `.env` to configure your preferred LLM provider:
+Edit `.env` to configure your LLM provider (see [`.env.example`](.env.example) for every option):
 ```env
 # Choose provider: 'groq' | 'ollama' | 'openai'
 LLM_PROVIDER=groq
 GROQ_API_KEY=your_groq_api_key_here
 
-# Optional: Failover provider
+# Optional: provider to try if the main one keeps failing
 LLM_FALLBACK_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
 
-# Optional: API security key (leave blank for open local dev)
+# Optional: X-API-KEY for batch/benchmark routes (blank = not required)
 ARVS_API_KEY=
+
+# Sign-in: true in production; false only for local development
+ARVS_AUTH_REQUIRED=true
 ```
 
 ---
 
-### 2. Run with Docker (Single Unified Port)
-The multi-stage Docker build compiles the React frontend and serves static assets directly via FastAPI on unified port **8005**:
+### 2. Run with Docker (Single Port)
+The multi-stage build compiles the React frontend, and FastAPI serves it together with the API on port **8005**:
 ```bash
 docker compose up --build -d
+docker exec -it ai-validation python -m backend.manage_users add you@example.com --name "Your Name" --password
 ```
-* **Web Application:** `http://localhost:8005`
-* **Swagger API Documentation:** `http://localhost:8005/docs`
+* **Web application:** `http://localhost:8005` (sign in with the account you just added)
+* **API documentation (Swagger):** `http://localhost:8005/docs`
 
-> Docker remains fully supported and is exercised by the GitHub Actions CI smoke build.
+The demo knowledge base (100 SQuAD + 100 TruthfulQA entries) is built separately with `scripts/setup_kb.py`, which needs `pip install datasets`.
 
 ---
 
-### 3. Production Deployment (Docker + host Nginx)
+### 3. Production Deployment (Docker + host nginx)
 Production runs only the Docker container; nothing runs natively on the host.
 
 * **Container:** `docker compose up -d --build` publishes the app on `127.0.0.1:8005` only. It runs as a non-root user with a read-only root filesystem, all capabilities dropped, `init`, and CPU / memory / pids limits (see [`docker-compose.yml`](docker-compose.yml)).
@@ -248,12 +256,12 @@ Production runs only the Docker container; nothing runs natively on the host.
 ```bash
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-local.txt   # app + knowledge base + test/lint tools
 
-# Run migrations (if needed)
-python scripts/migrate_benchmarks.py
+# Only for databases created by an old version (new databases get the current schema automatically):
+# python scripts/migrate_db.py && python scripts/migrate_cache.py && python scripts/migrate_benchmarks.py
 
-# Start API server (sign-in off for local development; the Vite dev server runs on another port)
+# Start the API (sign-in off for local development; the Vite dev server runs on another port)
 ARVS_AUTH_REQUIRED=false uvicorn backend.api.main:app --host 0.0.0.0 --port 8005 --reload
 ```
 
@@ -263,73 +271,94 @@ cd frontend
 npm install
 npm run dev
 ```
-* **Frontend Dev Server:** `http://localhost:5173`
+* **Frontend dev server:** `http://localhost:5173` (it calls the API on port 8005)
 
 ---
 
 ## 🧪 Testing & Verification
 
-### 1. Run the Automated Test Suite (78 Tests)
+### 1. Automated Test Suite (94 tests)
 ```bash
 pytest tests/ -v
 ```
-All 78 tests execute in memory with mocked LLM calls and isolated SQLite databases, running in ~14 seconds without consuming API credits:
-```text
-============================= 78 passed in 14.24s ==============================
-```
+All 94 tests run in memory with mocked LLM calls and an isolated SQLite database, in about 10 seconds, without using API credits.
 
-### 2. Code Linting & Static Analysis
+### 2. Linting
 ```bash
-# Backend linting (Ruff)
+# Backend (Ruff, rules in pyproject.toml)
 ruff check backend/ scripts/ tests/
 
-# Frontend linting (ESLint)
+# Frontend (ESLint)
 cd frontend && npm run lint
 ```
+
+### 3. Live Judge Check (uses real API quota)
+```bash
+python scripts/validate_agents.py
+```
+Runs three hand-written cases through the real judges and checks their scores land in the expected ranges.
 
 ---
 
 ## 📡 REST API Reference
 
-| Method | Endpoint | Description | Auth |
+When sign-in is on (the default), every route below except `/api/health` and `/api/auth/*` needs a signed-in session. Routes marked **key** also need the `X-API-KEY` header when `ARVS_API_KEY` is set.
+
+| Method | Endpoint | Description | Extra |
 | :--- | :--- | :--- | :---: |
-| `POST` | `/api/evaluate` | Submit single prompt for multi-agent evaluation (with caching) | Optional |
-| `POST` | `/api/evaluate/batch` | Upload CSV for batch processing (supports webhooks) | Optional |
-| `GET` | `/api/results/{id}` | Retrieve evaluation result by ID | Public |
-| `GET` | `/api/batch/{batch_id}` | Poll batch processing progress and completed records | Public |
-| `GET` | `/api/evaluations/history` | Paginated evaluation history with KPI stats (alias: `/api/history`) | Public |
-| `GET` | `/api/evaluations/analytics` | Aggregated metrics, radar profiles, and time-series (alias: `/api/analytics`) | Public |
-| `GET` | `/api/evaluations/export` | Export evaluation records to CSV or JSON | Public |
-| `POST` | `/api/extract-text` | Extract text from uploaded PDF, DOCX, or TXT file | Public |
-| `GET` | `/api/config/weights` | Get active evaluation dimension weights | Public |
-| `POST` | `/api/config/weights` | Globally update scoring penalty weights | Public |
-| `GET` | `/api/kb/status` | ChromaDB vector store health status | Public |
-| `GET` | `/api/kb/documents` | List ingested documents with chunk counts | Public |
-| `POST` | `/api/kb/upload` | Upload and chunk PDF/DOCX/TXT/MD into ChromaDB | Public |
-| `POST` | `/api/kb/search` | Semantic vector search with cosine similarity | Public |
-| `DELETE` | `/api/kb/documents/{id}` | Delete document and remove chunk embeddings (alias: `/api/kb/{id}`) | Public |
-| `POST` | `/api/benchmarks` | Snapshot a completed batch as a Golden Benchmark | `X-API-KEY` |
-| `GET` | `/api/benchmarks` | List all saved Golden Benchmarks | `X-API-KEY` |
-| `GET` | `/api/benchmarks/{id}` | Retrieve a single Golden Benchmark | `X-API-KEY` |
-| `POST` | `/api/benchmarks/{id}/compare` | Compare candidate batch & generate regression delta report | `X-API-KEY` |
-| `DELETE` | `/api/benchmarks/{id}` | Delete a Golden Benchmark | `X-API-KEY` |
-| `GET` | `/api/provider/status` | Inspect active LLM provider and available models | Public |
-| `GET` | `/api/health` | Service health status, active provider, and version check | Public |
+| `GET` | `/api/auth/session` | Who is signed in, and whether Google sign-in is available | public |
+| `POST` | `/api/auth/login` | Sign in with email and password | public |
+| `POST` | `/api/auth/logout` | Sign out (deletes the session) | public |
+| `GET` | `/api/auth/google/start` · `/callback` | Google sign-in (OpenID Connect + PKCE) | public |
+| `POST` | `/api/evaluate` | Queue a single evaluation (answered from the cache if seen before) | |
+| `GET` | `/api/results/{id}` | One evaluation and its result (poll until completed) | |
+| `POST` | `/api/evaluate/batch` | Upload a CSV for batch evaluation (optional signed webhook) | key |
+| `GET` | `/api/batch/{batch_id}` | Batch progress and per-row results | |
+| `GET` | `/api/evaluations/history` | Paginated history with KPI totals (alias: `/api/history`) | |
+| `GET` | `/api/evaluations/analytics` | Averages, radar data, time series, activity and cache stats (alias: `/api/analytics`) | |
+| `GET` | `/api/evaluations/export` | Download all evaluations as CSV or JSON (streamed) | |
+| `POST` | `/api/extract-text` | Extract text from an uploaded PDF, DOCX, TXT or MD file | |
+| `GET` | `/api/config/weights` | Current judge weights | |
+| `POST` | `/api/config/weights` | Replace the judge weights (nginx limits this to the LAN) | |
+| `GET` | `/api/kb/status` | Knowledge base availability and counts | |
+| `GET` | `/api/kb/documents` | Stored documents with chunk counts | |
+| `POST` | `/api/kb/upload` | Chunk, embed and store a PDF/DOCX/TXT/MD file | |
+| `POST` | `/api/kb/search` | Semantic search (squared L2 distance plus a 0–100 similarity score) | |
+| `DELETE` | `/api/kb/documents/{id}` | Delete a document's chunks (alias: `/api/kb/{id}`) | |
+| `POST` | `/api/benchmarks` | Save a batch's averages as a golden benchmark | key |
+| `GET` | `/api/benchmarks` | List golden benchmarks | key |
+| `GET` | `/api/benchmarks/{id}` | One golden benchmark | key |
+| `POST` | `/api/benchmarks/{id}/compare` | Compare a batch with a benchmark and get a regression verdict | key |
+| `DELETE` | `/api/benchmarks/{id}` | Delete a golden benchmark | key |
+| `GET` | `/api/provider/status` | Active LLM provider and model | |
+| `GET` | `/api/health` | Health, version and active provider (used by Docker's health check) | public |
 
 ---
 
-## 📚 Project Documentation Catalog
+## ⚠️ Known Limitations
 
-All detailed architectural, engineering, and historical records are available in the [`docs/`](docs/) directory:
+The main ones (full list in [docs/architecture.md](docs/architecture.md#known-limitations)):
 
-* 📄 **[Final Project Report](docs/project_report.md):** Academic & technical deep dive covering problem statement, system architecture, MoE scoring models, post-internship enterprise evolution, and evaluation results.
-* 🏗️ **[System Architecture](docs/architecture.md):** Detailed architectural diagrams, pipeline specifications, and data flow from ingestion to regression verdicts.
-* 📋 **[Agile Scrum Documentation](docs/agile_documentation.md):** Comprehensive agile delivery records across original internship Sprints 1–4 and post-internship enterprise Sprints 5–7 (velocity, burndown, DoD, RTM).
-* 🔮 **[Future Scope & Roadmap](docs/Future%20scope%20and%20additions.md):** Analysis of delivered features and strategic roadmap for upcoming initiatives.
-* 🔬 **[Research Documentation](docs/research.md):** Theoretical foundation and literature review on hallucination detection, RAG retrieval boundaries, and LLM-as-a-Judge paradigms.
+* The judges are LLMs, so scores can vary slightly between runs of the same input. The verdict rules themselves are fixed.
+* "Pass" means different things in three places: verdict Pass is ≥ 80, the benchmark pass rate counts ≥ 70, and the webhook's pass count also uses ≥ 70.
+* If the LLM provider can't be reached after all retries, the row is still saved as `completed`, with a default score and a Fail verdict, so it looks like a genuine Fail (its reasoning says "Evaluation failed after N attempts").
+* Evaluations run as in-process background tasks, so if the server restarts mid-evaluation that row stays `pending`.
+* The embedding model reads only the first 256 tokens of a chunk, so long chunks are matched on their beginning.
+
+---
+
+## 📚 Documentation
+
+All detailed records are in the [`docs/`](docs/) directory:
+
+* 📄 **[Final Project Report](docs/project_report.md):** problem statement, architecture, scoring model, post-internship evolution and results.
+* 🏗️ **[System Architecture](docs/architecture.md):** components, data flow, scoring, security, deployment and known limitations.
+* 📋 **[Agile Documentation](docs/agile_documentation.md):** sprint records for internship Sprints 1–4 and post-internship Sprints 5–8.
+* 🔮 **[Future Scope & Roadmap](docs/Future%20scope%20and%20additions.md):** what has been delivered and what could come next.
+* 🔬 **[Research Notes](docs/research.md):** background on hallucination detection, retrieval and LLM-as-a-judge.
 
 ---
 
 ## 📄 License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License**; see the [LICENSE](LICENSE) file for details.

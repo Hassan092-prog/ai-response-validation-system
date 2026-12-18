@@ -1,3 +1,7 @@
+/**
+ * Decides what to show: asks the backend who is signed in (/api/auth/session), then renders
+ * LoginPage or the App. Also catches 401s from any fetch and sends the user back to the login page.
+ */
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import App from './App.jsx'

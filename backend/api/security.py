@@ -12,7 +12,6 @@ import hmac
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request
@@ -57,7 +56,7 @@ def hash_password(password: str) -> str:
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
-def verify_password(password: str, stored: Optional[str]) -> bool:
+def verify_password(password: str, stored: str | None) -> bool:
     target = stored or _DUMMY_HASH
     try:
         scheme, n, r, p, salt_b64, hash_b64 = target.split("$")
@@ -120,7 +119,7 @@ def revoke_user_sessions(db: Session, user: models.User) -> int:
     return count
 
 
-def current_user(request: Request, db: Session) -> Optional[models.User]:
+def current_user(request: Request, db: Session) -> models.User | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None

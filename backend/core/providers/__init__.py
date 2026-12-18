@@ -1,18 +1,24 @@
+"""Picks the LLM provider from configuration.
+
+LLM_PROVIDER selects the active provider ("groq" by default, or "ollama" / "openai").
+Instances are created once per name and reused; an unknown name falls back to Groq.
+"""
 import os
-from typing import Dict, Optional, Type
+
 from backend.core.config import logger
+
 from .base import BaseLLMProvider
 from .groq_provider import GroqProvider
 from .ollama_provider import OllamaProvider
 from .openai_provider import OpenAIProvider
 
-_PROVIDERS: Dict[str, Type[BaseLLMProvider]] = {
+_PROVIDERS: dict[str, type[BaseLLMProvider]] = {
     "groq": GroqProvider,
     "ollama": OllamaProvider,
     "openai": OpenAIProvider,
 }
 
-_provider_instances: Dict[str, BaseLLMProvider] = {}
+_provider_instances: dict[str, BaseLLMProvider] = {}
 
 
 def clear_provider_cache() -> None:
@@ -39,7 +45,7 @@ def get_provider(name: str, **kwargs) -> BaseLLMProvider:
     return instance
 
 
-def get_active_provider(provider_override: Optional[str] = None) -> BaseLLMProvider:
+def get_active_provider(provider_override: str | None = None) -> BaseLLMProvider:
     """
     Returns the configured active LLM provider.
     Reads LLM_PROVIDER from environment, defaulting to 'groq'.

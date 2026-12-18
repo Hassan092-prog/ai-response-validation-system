@@ -1,12 +1,27 @@
+"""Batch-completion webhooks, signed with HMAC-SHA256.
+
+When a batch was submitted with a callback_url, a summary is POSTed there after the last
+row. If a secret was given, the header `X-ARVS-Signature: sha256=<hex>` carries
+HMAC-SHA256(secret, body), the same scheme GitHub and Stripe use, so the receiver can
+check that the payload came from this server and wasn't changed.
+
+Known limitations: one attempt only (no retries), no timestamp in the signature (so a
+captured request could be replayed), and callback_url is not restricted to public hosts.
+"""
 import hashlib
 import hmac
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 import httpx
 
 logger = logging.getLogger(__name__)
+
+# A completed row counts as "passed" in the webhook summary at this score. Note that this
+# differs from the verdict's Pass threshold (80, backend/core/scoring.py).
+WEBHOOK_PASS_SCORE = 70.0
 
 
 def sign_payload(secret: str, payload_bytes: bytes) -> str:
@@ -36,7 +51,7 @@ def verify_signature(secret: str, payload_bytes: bytes, signature_header: str) -
     return hmac.compare_digest(expected_sig, computed_sig)
 
 
-def build_batch_webhook_payload(batch_id: str, records: List[Any]) -> Dict[str, Any]:
+def build_batch_webhook_payload(batch_id: str, records: list[Any]) -> dict[str, Any]:
     """
     Constructs the canonical webhook payload summarizing a finished batch evaluation.
     """
@@ -53,7 +68,7 @@ def build_batch_webhook_payload(batch_id: str, records: List[Any]) -> Dict[str, 
             return default
 
     avg_final = round(sum(safe_float(getattr(r, "final_score", 0.0)) for r in completed) / comp_count, 1) if comp_count > 0 else 0.0
-    pass_count = sum(1 for r in completed if safe_float(getattr(r, "final_score", 0.0)) >= 70.0)
+    pass_count = sum(1 for r in completed if safe_float(getattr(r, "final_score", 0.0)) >= WEBHOOK_PASS_SCORE)
     pass_rate = round((pass_count / comp_count) * 100, 1) if comp_count > 0 else 0.0
 
     avg_acc = round(sum(safe_float(getattr(r, "score_accuracy", 0.0)) for r in completed) / comp_count, 2) if comp_count > 0 else 0.0
@@ -82,8 +97,8 @@ def build_batch_webhook_payload(batch_id: str, records: List[Any]) -> Dict[str, 
 def deliver_batch_webhook(
     batch_id: str,
     callback_url: str,
-    webhook_secret: Optional[str] = None,
-    records: Optional[List[Any]] = None
+    webhook_secret: str | None = None,
+    records: list[Any] | None = None
 ) -> bool:
     """
     Sends an HTTP POST webhook callback with an HMAC-SHA256 signature to callback_url.
@@ -94,8 +109,8 @@ def deliver_batch_webhook(
     callback_url = callback_url.strip()
 
     if records is None:
-        from backend.api.database import SessionLocal
         from backend.api import models
+        from backend.api.database import SessionLocal
         db = SessionLocal()
         try:
             records = db.query(models.EvaluationRecord).filter(models.EvaluationRecord.batch_id == batch_id).all()
@@ -103,6 +118,8 @@ def deliver_batch_webhook(
             db.close()
 
     payload_dict = build_batch_webhook_payload(batch_id, records)
+    # Serialise once and sign exactly these bytes. Re-serialising for sending could change
+    # spacing or key order and break the receiver's signature check.
     payload_bytes = json.dumps(payload_dict, separators=(",", ":")).encode("utf-8")
 
     headers = {

@@ -1,13 +1,16 @@
+"""Exact-match cache: hashing and normalisation, lookups, cloning, and cache hits in batches.
+"""
 import json
 from unittest.mock import patch
+
 from backend.api import models
-from backend.core.cache import (
-    compute_input_hash,
-    normalize_text,
-    lookup_cache,
-    clone_cached_record,
-)
 from backend.api.main import process_batch_background
+from backend.core.cache import (
+    clone_cached_record,
+    compute_input_hash,
+    lookup_cache,
+    normalize_text,
+)
 
 
 def test_normalize_text():
@@ -222,11 +225,13 @@ def test_batch_processing_cache_hit(db_session):
 
     # Mock SessionLocal in process_batch_background to use connection-bound test session
     from tests.conftest import TestingSessionLocal
-    with patch("backend.api.database.SessionLocal", side_effect=lambda: TestingSessionLocal(bind=db_session.connection())):
-        # We don't want evaluate_batch_row to be called
-        with patch("backend.api.main.evaluate_batch_row") as mock_eval:
-            process_batch_background(batch_id)
-            mock_eval.assert_not_called()
+    # The cache hit must mean evaluate_batch_row (the LLM call) is never reached.
+    with (
+        patch("backend.api.database.SessionLocal", side_effect=lambda: TestingSessionLocal(bind=db_session.connection())),
+        patch("backend.api.main.evaluate_batch_row") as mock_eval,
+    ):
+        process_batch_background(batch_id)
+        mock_eval.assert_not_called()
 
     # Reload record via fresh verify session
     verify_session = TestingSessionLocal(bind=db_session.connection())

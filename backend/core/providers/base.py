@@ -1,17 +1,25 @@
+"""The provider interface every LLM backend implements, plus the shared JSON parser.
+
+Adding a provider means subclassing BaseLLMProvider and registering it in
+providers/__init__.py (the Strategy pattern: callers only ever use `complete_json`).
+"""
 import json
 import re
 from abc import ABC, abstractmethod
-from typing import Any, Dict
+from typing import Any
 
 
-def extract_json(raw_text: str) -> Dict[str, Any]:
-    """
-    Extracts and parses a JSON object from raw LLM text output.
+def extract_json(raw_text: str) -> dict[str, Any]:
+    """Parses the JSON object out of an LLM reply.
+
     Handles:
     - Pure JSON strings: '{"score": 5}'
     - Markdown code fences: '```json\n{"score": 5}\n```'
-    - Conversational preambles/postambles from smaller local models:
+    - Chatty text around the object, common with small local models:
       'Certainly! Here is the JSON:\n{"score": 5}\nDone.'
+
+    It checks that the JSON is valid, not that it has the expected keys or value ranges.
+    Raises ValueError for an empty reply and json.JSONDecodeError if no object is found.
     """
     if not raw_text:
         raise ValueError("LLM returned empty or null text.")
@@ -48,26 +56,22 @@ def extract_json(raw_text: str) -> Dict[str, Any]:
 
 
 class BaseLLMProvider(ABC):
-    """Abstract base class for model-agnostic LLM inference providers."""
+    """An LLM backend that can answer a system + user prompt with a JSON object."""
 
     @abstractmethod
-    def complete_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+    def complete_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
+        """Sends one chat request in JSON mode and returns the parsed object.
+
+        Raises on any failure; retries and fallback are handled by the caller
+        (backend/core/agents/utils.py).
         """
-        Executes an inference call against the LLM provider, enforcing JSON output.
-        Returns a parsed dictionary. Raises an Exception if the call fails.
-        """
-        pass
 
     @property
     @abstractmethod
     def provider_name(self) -> str:
-        """The canonical lowercase identifier for this provider (e.g. 'groq', 'ollama', 'openai')."""
-        pass
+        """Lowercase identifier: 'groq', 'ollama' or 'openai'."""
 
     @property
     @abstractmethod
     def model_name(self) -> str:
-        """The identifier of the model being evaluated (e.g. 'openai/gpt-oss-120b', 'gpt-4o-mini')."""
-        pass
-
-
+        """The judge model in use, e.g. 'openai/gpt-oss-120b' or 'gpt-4o-mini'."""

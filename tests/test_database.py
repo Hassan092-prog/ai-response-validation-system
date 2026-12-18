@@ -1,4 +1,7 @@
+"""ORM models and batch queries against the in-memory database.
+"""
 from backend.api import models
+
 
 def test_create_evaluation_record(db_session):
     """Test model creation with default pending status and attributes."""
@@ -9,7 +12,7 @@ def test_create_evaluation_record(db_session):
     db_session.add(record)
     db_session.commit()
     db_session.refresh(record)
-    
+
     assert record.id is not None
     assert record.status == "pending"
     assert record.final_score is None
@@ -24,11 +27,11 @@ def test_batch_relationship_queries(db_session):
     ]
     db_session.add_all(records)
     db_session.commit()
-    
+
     batch_results = db_session.query(models.EvaluationRecord).filter(
         models.EvaluationRecord.batch_id == batch_uuid
     ).all()
-    
+
     assert len(batch_results) == 5
     assert all(r.batch_id == batch_uuid for r in batch_results)
 
@@ -47,7 +50,7 @@ def test_score_dimension_persistence(db_session):
     db_session.add(record)
     db_session.commit()
     db_session.refresh(record)
-    
+
     fetched = db_session.query(models.EvaluationRecord).filter_by(id=record.id).first()
     assert fetched.score_accuracy == 5.0
     assert fetched.score_hallucination == 5.0

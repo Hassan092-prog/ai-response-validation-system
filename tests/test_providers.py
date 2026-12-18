@@ -1,13 +1,17 @@
+"""LLM providers: JSON extraction, provider selection and request formats (network mocked).
+"""
 import json
 from unittest.mock import MagicMock, patch
+
 import httpx
 import pytest
+
+from backend.core.agents.utils import _call_llm_json
+from backend.core.providers import clear_provider_cache, get_active_provider, get_provider
 from backend.core.providers.base import BaseLLMProvider, extract_json
 from backend.core.providers.groq_provider import GroqProvider
 from backend.core.providers.ollama_provider import OllamaProvider
 from backend.core.providers.openai_provider import OpenAIProvider
-from backend.core.providers import get_provider, get_active_provider, clear_provider_cache
-from backend.core.agents.utils import _call_llm_json
 
 
 def test_base_provider_cannot_instantiate():

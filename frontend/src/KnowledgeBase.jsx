@@ -1,4 +1,8 @@
-import React, { useState, useEffect } from 'react';
+/**
+ * Knowledge Base tab: status of the vector store, upload of PDF/DOCX/TXT/MD documents, the list of
+ * stored documents with delete, and a semantic search box to see which chunks a query retrieves.
+ */
+import { useState, useEffect } from 'react';
 import { 
   Database, Search, Trash2, UploadCloud, FileText, 
   CheckCircle2, AlertTriangle, RefreshCw, Loader2, Layers, X

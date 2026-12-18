@@ -1,34 +1,42 @@
+"""Splits documents into overlapping, sentence-aligned chunks for the vector store."""
 import re
+
 from backend.core import config
 
-def chunk_text(text, chunk_size=config.CHUNK_SIZE, overlap=config.CHUNK_OVERLAP):
+
+def chunk_text(text: str, chunk_size: int = config.CHUNK_SIZE, overlap: int = config.CHUNK_OVERLAP) -> list[str]:
+    """Packs whole sentences into chunks of at most `chunk_size` words.
+
+    Each new chunk starts with the last few whole sentences of the previous one (up to
+    `overlap` words), so a fact that falls on a boundary appears in both chunks.
+    Sentences are never cut in half, which keeps each chunk's meaning (and embedding)
+    coherent.
+
+    Edge cases:
+    - A single sentence longer than `chunk_size` becomes its own oversized chunk.
+    - Text without . ! or ? is treated as one sentence.
+    - Sizes are counted in words, not model tokens (see the note in core/config.py).
     """
-    Splits a long text into smaller chunks for the vector database.
-    This upgraded version uses a sentence-aware approach to avoid splitting sentences in half,
-    which drastically improves the semantic quality of the embeddings for RAG.
-    """
-    # Split text into sentences based on punctuation (. ! ?)
-    # The regex (?<=[.!?]) looks behind for punctuation, then \s+ matches the space following it.
+    # Split after ., ! or ? followed by whitespace. The lookbehind (?<=...) keeps the
+    # punctuation attached to its sentence.
     sentences = re.split(r'(?<=[.!?])\s+', text)
-    
+
     chunks = []
     current_chunk = []
-    current_length = 0
-    
+    current_length = 0  # words in current_chunk
+
     for sentence in sentences:
         sentence = sentence.strip()
         if not sentence:
             continue
-            
-        sentence_words = sentence.split()
-        sentence_length = len(sentence_words)
-        
-        # If adding this sentence exceeds chunk size (and the chunk isn't empty)
+
+        sentence_length = len(sentence.split())
+
+        # Close the current chunk if this sentence would push it over the limit.
         if current_length + sentence_length > chunk_size and current_chunk:
-            # Save the current chunk
             chunks.append(" ".join(current_chunk))
-            
-            # Build the overlap for the next chunk using whole sentences
+
+            # Carry over trailing whole sentences, newest first, while they fit in `overlap`.
             overlap_chunk = []
             overlap_length = 0
             for prev_sentence in reversed(current_chunk):
@@ -38,20 +46,19 @@ def chunk_text(text, chunk_size=config.CHUNK_SIZE, overlap=config.CHUNK_OVERLAP)
                     overlap_length += prev_len
                 else:
                     break
-                    
+
             current_chunk = overlap_chunk
             current_length = overlap_length
-            
+
         current_chunk.append(sentence)
         current_length += sentence_length
-        
-    # Append the final chunk if anything is left over
+
     if current_chunk:
         chunks.append(" ".join(current_chunk))
-        
-    # Fallback: if a single sentence is incredibly long and we got no chunks, 
-    # or the text had no punctuation, return the text directly.
+
+    # Nothing was produced (for example the text was only whitespace between sentences):
+    # return the original text as a single chunk.
     if not chunks and text:
         return [text]
-        
+
     return chunks

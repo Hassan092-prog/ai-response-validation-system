@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react'
+/**
+ * Main shell: header, navigation tabs and the single-evaluation form.
+ *
+ * Tabs: New Evaluation (form + live results), History (past evaluations and batches),
+ * Analytics, Knowledge Base, Batch Process (CSV upload) and Benchmarks. The selected tab
+ * is kept in state only, so a page reload returns to New Evaluation.
+ */
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { PlusCircle, History, BarChart3, Moon, Sun, ChevronDown, Paperclip, Download, FileSpreadsheet, FileJson, Eye, EyeOff, Database, ShieldCheck, Inbox, Activity, Zap, RefreshCw, UploadCloud, FileText, X, GitCompare, LogOut } from 'lucide-react'
 import './App.css'
 import Results from './Results'
@@ -745,7 +752,7 @@ function App({ user = null, onSignOut = null }) {
                         const isExpanded = expandedHistoryId === item.id;
 
                         return (
-                          <React.Fragment key={item.id}>
+                          <Fragment key={item.id}>
                             <tr 
                               style={{ 
                                 borderBottom: '1px solid var(--input-border)', 
@@ -827,7 +834,7 @@ function App({ user = null, onSignOut = null }) {
                                 </td>
                               </tr>
                             )}
-                          </React.Fragment>
+                          </Fragment>
                         );
                       })}
                     </tbody>

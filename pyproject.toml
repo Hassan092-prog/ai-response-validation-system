@@ -3,14 +3,20 @@ line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F"]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes (unused imports/variables, undefined names)
+    "W",    # pycodestyle warnings (trailing whitespace)
+    "I",    # import sorting
+    "UP",   # modern Python syntax (str | None, list[str], ...)
+    "B",    # bugbear (likely bugs)
+    "SIM",  # simplifications
+]
 ignore = [
-    "E501",   # line length
-    "EXE002", # executable bit without shebang
-    "W291",   # trailing whitespace
-    "W293",   # blank line contains whitespace
+    "E501",   # line length: long prompt strings and log lines read better unwrapped
+    "B008",   # FastAPI's Depends()/File()/Form() in parameter defaults is the intended pattern
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["F401"]
-"scripts/*" = ["E402"]
+"__init__.py" = ["F401"]   # re-exports
+"scripts/*" = ["E402"]     # scripts add the project root to sys.path before importing backend

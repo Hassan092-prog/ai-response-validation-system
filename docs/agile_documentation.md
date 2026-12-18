@@ -5,8 +5,8 @@
 * **Author / Intern:** Mohammed Hassan
 * **GitHub Repository:** [https://github.com/Hassan092-prog/ai-response-validation-system](https://github.com/Hassan092-prog/ai-response-validation-system)
 * **Methodology:** Agile Scrum Framework (Iterative & Incremental Delivery)
-* **Sprint Cadence:** 2-Week Sprints (7 Sprints total: Sprints 1–4 Internship Milestones, Sprints 5–7 Enterprise Evolution)
-* **Status:** Complete, Fully Tested (78/78 Tests Passing) & Production Ready
+* **Sprint Cadence:** 2-Week Sprints (8 Sprints total: Sprints 1–4 Internship Milestones, Sprints 5–8 Post-Internship Evolution)
+* **Status:** Complete, Fully Tested (94/94 Tests Passing) & Running in Production (self-hosted, invite-only)
 
 ---
 
@@ -16,7 +16,7 @@ The **AI Response Validation System** was engineered using an **Agile Scrum Meth
 
 The development lifecycle spans two distinct phases:
 1. **The Internship Phase (Sprints 1–4):** Mapped directly to the 4 core Infosys Springboard evaluation milestones, delivering the multi-agent MoE engine, RAG foundation, batch evaluation, and visual analytics.
-2. **The Post-Internship Enterprise Evolution (Sprints 5–7):** Hardened the system into an enterprise MLOps platform featuring an automated CI/CD test suite, SHA-256 deduplication caching, a model-agnostic provider factory (Groq, Ollama, OpenAI), dynamic ChromaDB knowledge base UI, and automated CI/CD regression benchmarking with signed webhooks.
+2. **The Post-Internship Enterprise Evolution (Sprints 5–8):** Hardened the system into an enterprise MLOps platform featuring an automated CI/CD test suite, SHA-256 deduplication caching, a model-agnostic provider factory (Groq, Ollama, OpenAI), dynamic ChromaDB knowledge base UI,, automated regression benchmarking with signed webhooks, and invite-only sign-in for the self-hosted production deployment.
 
 ```mermaid
 flowchart TD
@@ -30,6 +30,7 @@ flowchart TD
         S4 --> S5["Sprint 5: Test Automation & CI/CD Pipeline"]
         S5 --> S6["Sprint 6: Caching & Multi-Provider LLM Layer"]
         S6 --> S7["Sprint 7: Dynamic KB UI & Regression Webhooks"]
+        S7 --> S8["Sprint 8: Sign-in, Self-Hosting & Clean-up"]
     end
 
     style Epoch1 fill:#1e293b,stroke:#3b82f6,color:#fff
@@ -38,7 +39,7 @@ flowchart TD
 
 ### Agile Core Pillars Applied:
 1. **Transparency:** All architectural specifications, API schemas, and user stories were documented in markdown artifacts accessible to mentors, reviewers, and contributors.
-2. **Inspection:** Every sprint concluded with automated integration testing, edge-case validation (78 automated unit tests + 7 demonstration scenarios), and linter checks.
+2. **Inspection:** Every sprint concluded with automated integration testing, edge-case validation (94 automated tests + 7 demonstration scenarios), and linter checks.
 3. **Adaptation:** Feedback and technical challenges (e.g. LLM rate limits during batch processing, vector store out-of-bounds indexing, timing attacks on API keys) were addressed through rapid backlog grooming and architectural pivots.
 
 ---
@@ -152,7 +153,7 @@ A User Story or Task was considered **Done** only when it satisfied the followin
 | Story ID | User Story | SP | Status | Acceptance Criteria |
 | :--- | :--- | :---: | :---: | :--- |
 | **US-601** | *As an enterprise user*, I want duplicate prompts to be detected via SHA-256 hashing so identical evaluations return instantly. | 5 | **Done** | `backend/core/cache.py` computes canonical input hashes across normalized inputs. |
-| **US-602** | *As a system*, I want cache hits to clone historical records in $<5\text{ms}$ and record `is_cached: true`. | 3 | **Done** | Cached evaluations bypass LLM calls and update real-time cache hit rate analytics. |
+| **US-602** | *As a system*, I want cache hits to copy the earlier result without an LLM call and record `is_cached: true`. | 3 | **Done** | Cached evaluations bypass LLM calls and update real-time cache hit rate analytics. |
 | **US-603** | *As an operator*, I want to switch between Groq, local Ollama, and OpenAI via environment variables. | 8 | **Done** | `backend/core/providers/factory.py` provides uniform interface for Groq, Ollama, and OpenAI. |
 | **US-604** | *As an engineer*, I want automatic failover to a backup LLM provider when primary provider retries are exhausted. | 5 | **Done** | `LLM_FALLBACK_PROVIDER` seamlessly catches connection and rate-limit errors. |
 
@@ -165,13 +166,29 @@ A User Story or Task was considered **Done** only when it satisfied the followin
 
 | Story ID | User Story | SP | Status | Acceptance Criteria |
 | :--- | :--- | :---: | :---: | :--- |
-| **US-701** | *As a user*, I want to upload PDF, DOCX, TXT, or MD documents directly from the UI and index them into ChromaDB. | 5 | **Done** | Sliding-window chunker indexes documents into ChromaDB with cloud 503 fallback. |
-| **US-702** | *As a researcher*, I want an interactive semantic search playground to query the knowledge base and see cosine similarity distance scores. | 5 | **Done** | `frontend/src/KnowledgeBase.jsx` displays top-K matching chunks with similarity badges. |
+| **US-701** | *As a user*, I want to upload PDF, DOCX, TXT, or MD documents directly from the UI and index them into ChromaDB. | 5 | **Done** | Sentence-aware chunker indexes documents into ChromaDB; `/api/kb/*` returns 503 where ChromaDB is unavailable. |
+| **US-702** | *As a researcher*, I want an interactive semantic search playground to query the knowledge base and see how close each retrieved chunk is. | 5 | **Done** | `frontend/src/KnowledgeBase.jsx` displays top-K matching chunks with similarity badges. |
 | **US-703** | *As a CI/CD pipeline*, I want completed batch evaluations to fire an HTTP POST webhook signed with HMAC-SHA256. | 5 | **Done** | `X-ARVS-Signature: sha256=<hex>` header delivered to configured `callback_url`. |
-| **US-704** | *As an MLOps team*, I want to save a batch as a Golden Benchmark and compare future candidate runs for regressions. | 8 | **Done** | `POST /api/benchmarks/{id}/compare` generates delta reports; triggers `REGRESSION_DETECTED` when pass rate drops $>5\%$. |
+| **US-704** | *As an MLOps team*, I want to save a batch as a Golden Benchmark and compare future candidate runs for regressions. | 8 | **Done** | `POST /api/benchmarks/{id}/compare` generates delta reports; triggers `REGRESSION_DETECTED` when the pass rate drops ≥ 5 points (or the average score drops ≥ 5, or hallucination ≥ 0.5). |
 | **US-705** | *As a security auditor*, I want constant-time API key verification protecting programmatic endpoints against timing attacks. | 3 | **Done** | `backend/api/auth.py` validates `X-API-KEY` using `hmac.compare_digest`. |
 
 * **Total Story Points:** 26 Planned / 26 Completed
+
+---
+
+### Sprint 8: Invite-Only Sign-in, Self-Hosting & Code Clean-up (Phase 6)
+* **Goal:** Put the system behind a proper login for its self-hosted production deployment, and leave the codebase documented and consistent.
+* *Story points for this sprint were estimated retrospectively, on the same scale as earlier sprints.*
+
+| Story ID | User Story | SP | Status | Acceptance Criteria |
+| :--- | :--- | :---: | :---: | :--- |
+| **US-801** | *As the owner*, I want only people I invite to be able to sign in with email and password. | 5 | **Done** | scrypt password hashes, no sign-up route, 15-minute lockout after five wrong passwords, nginx rate limit on `/api/auth/login`; every `/api/*` route except health and sign-in requires a session. |
+| **US-802** | *As an invited user*, I want to sign in with my Google account instead of a password. | 5 | **Done** | OpenID Connect with PKCE; only verified emails already on the invite list get in; the button appears only when Google is configured. |
+| **US-803** | *As the owner*, I want a command to add, disable and remove users and reset passwords. | 2 | **Done** | `python -m backend.manage_users add/list/set-password/disable/enable/signout/remove`, with passwords typed at a hidden prompt. |
+| **US-804** | *As an operator*, I want the app to run as a hardened container behind nginx with daily backups. | 5 | **Done** | Non-root, read-only root filesystem, no capabilities, resource limits, bound to `127.0.0.1`; nginx behind WireGuard edges; `scripts/backup_data.sh` with integrity check and 7-day retention. |
+| **US-805** | *As a maintainer*, I want the code commented, the scoring rules in one place and the docs matching the system. | 3 | **Done** | `backend/core/scoring.py` shared by both pipelines; docstrings on every module; stricter Ruff rules with zero findings; 94 tests passing; README and docs updated, with a Known Limitations section. |
+
+* **Total Story Points:** 20 Planned / 20 Completed
 
 ---
 
@@ -187,7 +204,8 @@ A User Story or Task was considered **Done** only when it satisfied the followin
 | **Sprint 5** | Test Automation & CI/CD (Phase 1) | 18 | 18 | 100% |
 | **Sprint 6** | Caching & Multi-LLM Layer (Phases 2 & 3) | 21 | 21 | 100% |
 | **Sprint 7** | Dynamic KB UI & Regression CI (Phases 4 & 5) | 26 | 26 | 100% |
-| **Total** | **Full System Lifecycle (Sprints 1–7)** | **141** | **141** | **100%** |
+| **Sprint 8** | Sign-in, Self-Hosting & Clean-up (Phase 6) | 20 | 20 | 100% |
+| **Total** | **Full System Lifecycle (Sprints 1–8)** | **161** | **161** | **100%** |
 
 ---
 
@@ -201,6 +219,7 @@ A User Story or Task was considered **Done** only when it satisfied the followin
 | **4** | **ChromaDB Cloud Dependency Failure:** Cloud tiers lacking persistent disk/C++ build tools crashed on ChromaDB init. | Medium | Wrapped ChromaDB client initialization in a safe fallback handler; `/api/kb/*` endpoints return 503 gracefully. | **Resolved (Sprint 7)** |
 | **5** | **Vector Store Index Out-of-Bounds:** Retrieving top_k from small/empty collections raised indexing exceptions. | Medium | Added safe collection bounding: `min(top_k, collection_chunk_count)` in `retrieve_context`. | **Resolved (Sprint 7)** |
 | **6** | **Timing Attack Vulnerability in API Key:** Standard string equality (`!=`) vulnerable to side-channel timing analysis. | Medium | Replaced naive equality with constant-time comparison via `hmac.compare_digest`. | **Resolved (Sprint 7)** |
+| **7** | **Double Password Prompt in Production:** an nginx basic-auth popup sat in front of the app, with shared credentials and no per-user control. | Medium | Built an invite-only login page into the app (per-user accounts, sessions, optional Google) and removed the nginx basic auth. | **Resolved (Sprint 8)** |
 
 ---
 
@@ -209,25 +228,26 @@ A User Story or Task was considered **Done** only when it satisfied the followin
 | Feature / Milestone Requirement | User Story Reference | Core Source Artifacts | Verification Method |
 | :--- | :--- | :--- | :--- |
 | **M1: Research & Tech Stack** | US-104 | `docs/research.md`, `docs/architecture.md` | Mentor Review & Documentation |
-| **M1: Input Module & Ingestion** | US-101, US-102, US-103 | `backend/core/rag.py`, `frontend/src/App.jsx` | Integration Test Suite |
+| **M1: Input Module & Ingestion** | US-101, US-102, US-103 | `backend/kb/`, `backend/core/orchestrator.py`, `frontend/src/App.jsx` | Integration Test Suite |
 | **M2: Relevance Judge Agent** | US-201 | `backend/core/agents/relevance.py` | Unit Test & Output Parsing |
 | **M2: Accuracy Judge Agent** | US-202 | `backend/core/agents/accuracy.py` | Ground-Truth RAG Comparison |
 | **M2: Hallucination Detection** | US-203 | `backend/core/agents/hallucination.py` | Sentence Claim Flagging Test |
 | **M3: Completeness Upgrade** | US-301 | `backend/core/agents/completeness.py` | Covered/Missing Facet Test |
-| **M3: Weighted Verdict Engine** | US-302 | `backend/core/agents/verdict.py` | Scoring Formula Assertions |
-| **M3: Batch Processing Engine** | US-303, US-304 | `backend/core/batch_orchestrator.py` | 50-Row CSV Benchmark Run |
+| **M3: Weighted Verdict Engine** | US-302 | `backend/core/scoring.py`, `agents/verdict.py` | Scoring Formula Assertions |
+| **M3: Batch Processing Engine** | US-303, US-304 | `backend/core/batch_orchestrator.py` | Batch Row Tests & CSV Runs |
 | **M4: Analytics Dashboard** | US-401 | `frontend/src/AnalyticsDashboard.jsx` | UI Filter & Chart Visual Check |
 | **M4: Sentence Heatmap & Telemetry**| US-402, US-403 | `SentenceHeatmap.jsx`, `App.jsx` | Test Scenarios 1–7 |
-| **M4: PDF Report Generation** | US-404 | `frontend/src/BatchAnalyticsView.jsx` | Browser PDF Download Test |
+| **M4: PDF Report Generation** | US-404 | `Results.jsx`, `BatchAnalyticsView.jsx` | Browser PDF Download Test |
 | **M4: Docker Container Deployment**| US-405 | `Dockerfile`, `docker-compose.yml` | Unified Port 8005 Build |
-| **Phase 1: Automated Test Suite** | US-501, US-502, US-503, US-504 | `.github/workflows/ci.yml`, `tests/` | 78 Automated Pytest Tests |
+| **Phase 1: Automated Test Suite** | US-501, US-502, US-503, US-504 | `.github/workflows/ci.yml`, `tests/` | 94 Automated Pytest Tests |
 | **Phase 2: Deduplication Caching** | US-601, US-602 | `backend/core/cache.py` | Deterministic SHA-256 Hash Test |
 | **Phase 3: Multi-Provider LLM** | US-603, US-604 | `backend/core/providers/` | Groq / Ollama / OpenAI Provider Tests |
 | **Phase 4: Knowledge Base UI** | US-701, US-702 | `backend/kb/`, `KnowledgeBase.jsx` | Ingestion & Semantic Search Test |
-| **Phase 5: Regression & Webhooks** | US-703, US-704, US-705 | `webhook.py`, `Benchmarks.jsx` | HMAC Verification & Delta Gating Test |
+| **Phase 5: Regression & Webhooks**| US-703, US-704, US-705 | `webhook.py`, `Benchmarks.jsx` | HMAC Verification & Delta Gating Test |
+| **Phase 6: Sign-in & Self-Hosting** | US-801 – US-805 | `auth_routes.py`, `security.py`, `manage_users.py`, `LoginPage.jsx`, `deploy/` | Sign-in Test Suite & Live Login Checks |
 
 ---
 
 ## 9. Conclusion
 
-Following the Agile Scrum framework across **7 iterative sprints (141 story points)**, the **AI Response Validation System** progressed from an initial RAG academic prototype to a battle-tested, enterprise-operable AI evaluation and regression benchmarking suite. All core internship commitments and subsequent enterprise capabilities stand fully implemented, rigorously tested (78/78 automated tests passing), and packaged for continuous deployment.
+Following the Agile Scrum framework across **8 iterative sprints (161 story points)**, the **AI Response Validation System** progressed from an initial RAG academic prototype to a battle-tested, enterprise-operable AI evaluation and regression benchmarking suite. All core internship commitments and subsequent enterprise capabilities stand fully implemented, tested (94/94 automated tests passing), and running in production behind an invite-only login.

@@ -1,11 +1,20 @@
+"""Shared pytest fixtures.
+
+- An in-memory SQLite database (StaticPool keeps one connection, so every session sees
+  the same data); each test runs in a transaction that is rolled back afterwards.
+- `client`: a FastAPI TestClient whose get_db dependency uses that database.
+- `mock_llm`: patches the LLM call so no test reaches a real provider.
+- Sign-in is switched off for these suites; tests/test_auth.py turns it on.
+"""
 import os
 import sys
-import pytest
 from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
 
 # Existing tests exercise the API without signing in; tests/test_auth.py turns sign-in on.
 os.environ["ARVS_AUTH_REQUIRED"] = "false"
@@ -40,9 +49,9 @@ def db_session():
     connection = engine.connect()
     transaction = connection.begin()
     session = TestingSessionLocal(bind=connection)
-    
+
     yield session
-    
+
     session.close()
     transaction.rollback()
     connection.close()

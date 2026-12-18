@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+/**
+ * Shows one evaluation: polls /api/results/{id} every 3 seconds until it is completed or failed,
+ * then shows the verdict, final score, the four judge scores with their reasoning, and the
+ * sentence heatmap. Also exports the result as PDF (jsPDF), JSON or CSV.
+ */
+import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { diffWords } from 'diff';
 import { Copy, Check, Download, ChevronDown, ChevronRight, FileSpreadsheet, FileJson, FileText, RefreshCw } from 'lucide-react';

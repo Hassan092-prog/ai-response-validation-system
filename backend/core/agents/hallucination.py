@@ -1,4 +1,15 @@
+"""Hallucination judge: which claims in the answer does the context not support?
+
+The model splits the answer into individual claims and checks each one, flagging it as
+"unsupported" (not in the context) or "contradicted" (the context says otherwise).
+Score 5 means no hallucination, 1 means severe. Returns {score, reasoning,
+flagged_claims: [{statement, status, explanation, context_quote}]}.
+
+Note: default_score=5 means a failed LLM call reports "no hallucination". This is a
+known limitation (docs/architecture.md, "Known limitations").
+"""
 from .utils import _call_llm_json
+
 
 def detect_hallucination(ai_response: str, context: str) -> dict:
     """Analyzes response for claims not supported by or contradicting retrieved context."""

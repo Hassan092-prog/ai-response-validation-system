@@ -1,4 +1,7 @@
+"""Sentence-aware chunking with overlap.
+"""
 from backend.kb.chunking import chunk_text
+
 
 def test_chunk_text_basic():
     """Test chunking with standard sentences."""

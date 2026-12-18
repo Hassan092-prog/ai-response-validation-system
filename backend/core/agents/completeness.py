@@ -1,8 +1,15 @@
+"""Completeness judge: does the answer cover every part of the question?
+
+It compares the answer with the reference answer if there is one, otherwise with the
+source or retrieved context. Returns {score: 1-5, addressed_aspects, missing_aspects,
+reasoning}.
+"""
 from .utils import _call_llm_json
+
 
 def evaluate_completeness(question: str, ai_response: str, reference_answer: str = None, context: str = "") -> dict:
     """Assesses if the AI response covers all parts of the user prompt thoroughly."""
-    
+
     ref_text = ""
     if reference_answer:
         ref_text = f"\n\nReference Answer (Expected Information):\n{reference_answer}"

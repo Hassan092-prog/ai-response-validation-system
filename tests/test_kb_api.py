@@ -1,7 +1,10 @@
+"""Knowledge-base routes with ChromaDB and the embedding model mocked.
+"""
 import io
 from unittest.mock import MagicMock, patch
-import pytest
+
 import numpy as np
+import pytest
 
 
 class MockChromaCollection:

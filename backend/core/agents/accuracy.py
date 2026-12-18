@@ -1,4 +1,11 @@
+"""Accuracy judge: is the answer factually correct according to the context?
+
+The context is the reference answer, else the source document, else retrieved
+knowledge-base passages (chosen in orchestrator.py). The judge must quote the context as
+evidence. Returns {score: 1-5, reasoning, supporting_evidence}.
+"""
 from .utils import _call_llm_json
+
 
 def evaluate_accuracy(question: str, ai_response: str, context: str) -> dict:
     """Evaluates factual correctness heavily weighting the retrieved context."""

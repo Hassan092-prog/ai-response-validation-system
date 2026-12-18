@@ -1,4 +1,10 @@
+"""Relevance judge: does the answer address the question that was asked?
+
+It sees only the question and the answer (no context), so it can judge whether the
+answer is on topic but not whether it is true. Returns {score: 1-5, reasoning}.
+"""
 from .utils import _call_llm_json
+
 
 def evaluate_relevance(question: str, ai_response: str) -> dict:
     """Evaluates how well the AI's response addresses the specific question asked."""

@@ -1,4 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+/**
+ * Batch tab: upload a CSV (question, ai_response, optional reference_answer and source_document),
+ * optionally with a webhook URL and secret, then poll /api/batch/{id} every 5 seconds and show
+ * per-row results as they complete.
+ */
+import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, Loader2, CheckCircle2, BarChart3, Download, RefreshCw, Eye, EyeOff, Search, AlertTriangle, XCircle, Zap } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -509,7 +514,7 @@ const BatchUpload = () => {
                           record.result?.breakdown?.hallucination?.flagged_claims?.length > 0;
 
                         return (
-                          <React.Fragment key={record.id}>
+                          <Fragment key={record.id}>
                             <tr style={{ borderBottom: '1px solid var(--input-border)', background: isExpanded ? 'var(--sidebar-hover)' : 'transparent' }}>
                               <td style={{ padding: '1rem' }}>
                                 <span className={`status-dot ${record.status}`}></span>
@@ -562,7 +567,7 @@ const BatchUpload = () => {
                                 </td>
                               </tr>
                             )}
-                          </React.Fragment>
+                          </Fragment>
                         );
                       })
                     )}

@@ -1,6 +1,13 @@
-import sys
+"""One-off upgrade that adds the cache columns (input_hash, is_cached) to `evaluations`.
+
+Also creates the input_hash index and fills in the hash for existing rows. Safe to run
+more than once; new installs don't need it.
+
+Usage: python scripts/migrate_cache.py
+"""
 import os
 import sqlite3
+import sys
 
 # Add project root to sys.path so we can import backend modules
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

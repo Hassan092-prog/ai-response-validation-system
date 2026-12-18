@@ -1,17 +1,21 @@
+"""Judges and verdict: prompt wiring, scoring maths, veto rules, retries and fallback (LLM mocked).
+"""
 from unittest.mock import patch
-from backend.core.agents.relevance import evaluate_relevance
+
+from backend.core.agents import utils
 from backend.core.agents.accuracy import evaluate_accuracy
 from backend.core.agents.completeness import evaluate_completeness
 from backend.core.agents.hallucination import detect_hallucination
+from backend.core.agents.relevance import evaluate_relevance
 from backend.core.agents.verdict import generate_verdict
 from backend.core.batch_orchestrator import evaluate_batch_row
-from backend.core.agents import utils
+
 
 def test_evaluate_relevance():
     """Test Relevance Agent parsing and delegation."""
     with patch("backend.core.agents.relevance._call_llm_json") as mock_llm:
         mock_llm.return_value = {"score": 5, "reasoning": "Fully relevant."}
-        
+
         result = evaluate_relevance("What is Python?", "Python is a programming language.")
         assert result["score"] == 5
         assert result["reasoning"] == "Fully relevant."
@@ -25,7 +29,7 @@ def test_evaluate_accuracy():
             "reasoning": "Factually accurate.",
             "supporting_evidence": "Python is a programming language created by Guido van Rossum."
         }
-        
+
         result = evaluate_accuracy(
             "Who created Python?",
             "Guido van Rossum created Python.",
@@ -44,7 +48,7 @@ def test_evaluate_completeness():
             "missing_aspects": ["Yellow"],
             "reasoning": "Missed yellow."
         }
-        
+
         result = evaluate_completeness(
             "Name 3 primary colors.",
             "Red and blue.",
@@ -70,7 +74,7 @@ def test_detect_hallucination():
                 }
             ]
         }
-        
+
         result = detect_hallucination(
             "Cracking knuckles causes arthritis.",
             "Studies show no correlation between knuckle cracking and arthritis."
@@ -87,14 +91,14 @@ def test_generate_verdict_scoring():
             "major_issues": [],
             "consolidated_reasoning": "Exceptional factual alignment."
         }
-        
+
         # Perfect scores (5/5 on all dimensions)
         # Expected: (5/5)*20 + (5/5)*40 + (5/5)*20 + (5/5)*20 = 100.0
         rel = {"score": 5, "reasoning": "Relevant"}
         acc = {"score": 5, "reasoning": "Accurate", "supporting_evidence": "Quote"}
         comp = {"score": 5, "reasoning": "Complete", "missing_aspects": []}
         hal = {"score": 5, "reasoning": "No hallucination", "flagged_claims": []}
-        
+
         verdict = generate_verdict("Question", "Response", rel, acc, comp, hal)
         assert verdict["final_score"] == 100.0
         assert verdict["verdict"] == "Pass"
@@ -107,14 +111,14 @@ def test_generate_verdict_automatic_fail_on_hallucination():
             "major_issues": ["Severe hallucination"],
             "consolidated_reasoning": "Failed due to fabrication."
         }
-        
+
         # Rel: 5 (20 pts), Acc: 5 (40 pts), Comp: 5 (20 pts), Hal: 2 (8 pts) = Total 88 pts
         # Despite score 88, Hallucination <= 2 must trigger automatic "Fail"
         rel = {"score": 5, "reasoning": "Relevant"}
         acc = {"score": 5, "reasoning": "Accurate"}
         comp = {"score": 5, "reasoning": "Complete"}
         hal = {"score": 2, "reasoning": "Fabricated facts"}
-        
+
         verdict = generate_verdict("Question", "Response", rel, acc, comp, hal)
         assert verdict["verdict"] == "Fail"
 
@@ -125,13 +129,13 @@ def test_generate_verdict_needs_improvement():
             "major_issues": ["Partial completeness"],
             "consolidated_reasoning": "Partially addresses the prompt."
         }
-        
+
         # Rel: 3 (12 pts), Acc: 3 (24 pts), Comp: 3 (12 pts), Hal: 4 (16 pts) = Total 64 pts
         rel = {"score": 3, "reasoning": "Somewhat relevant"}
         acc = {"score": 3, "reasoning": "Partially accurate"}
         comp = {"score": 3, "reasoning": "Missing some aspects", "missing_aspects": ["Part 2"]}
         hal = {"score": 4, "reasoning": "Minor unverified statement"}
-        
+
         verdict = generate_verdict("Question", "Response", rel, acc, comp, hal)
         assert verdict["final_score"] == 64.0
         assert verdict["verdict"] == "Needs Improvement"
@@ -148,7 +152,7 @@ def test_evaluate_batch_row_consolidated():
             "major_issues": [],
             "consolidated_reasoning": "Batch row verified successfully."
         }
-        
+
         result = evaluate_batch_row(
             record_id=1,
             question="What is the capital of France?",
@@ -170,8 +174,8 @@ def test_call_llm_json_fallback_on_error():
 
 def test_process_evaluation_task(db_session):
     """Test orchestrator pipeline end-to-end with mocked micro-agents."""
-    from backend.core.orchestrator import process_evaluation_task
     from backend.api import models
+    from backend.core.orchestrator import process_evaluation_task
     from tests.conftest import TestingSessionLocal
 
     record = models.EvaluationRecord(
@@ -201,7 +205,7 @@ def test_process_evaluation_task(db_session):
                  "hallucination": {"score": 5}
              }
          }):
-        
+
         process_evaluation_task(record.id)
 
     verify_session = TestingSessionLocal(bind=db_session.connection())

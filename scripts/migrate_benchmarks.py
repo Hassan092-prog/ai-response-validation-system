@@ -1,3 +1,9 @@
+"""One-off upgrade that adds the webhook columns to `evaluations` and creates the
+`golden_benchmarks` table with its indexes. Safe to run more than once; new installs
+don't need it.
+
+Usage: python scripts/migrate_benchmarks.py
+"""
 import os
 import sqlite3
 import sys

@@ -1,4 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+/**
+ * Analytics tab: totals, average score, radar chart of the four dimensions, score over time,
+ * activity heatmap and cache statistics from /api/evaluations/analytics, plus the editor for
+ * the judge weights (/api/config/weights).
+ */
+import { useState, useEffect, useMemo } from 'react';
 import { 
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis

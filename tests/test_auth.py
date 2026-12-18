@@ -4,8 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from backend.api import models, security
-from backend.api import auth_routes
+from backend.api import auth_routes, models, security
 from backend.core import config
 
 PASSWORD = "correct-horse-battery"

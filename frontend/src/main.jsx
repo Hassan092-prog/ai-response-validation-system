@@ -1,3 +1,6 @@
+/**
+ * Entry point: mounts the app inside AuthGate, which shows the login page until the user is signed in.
+ */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

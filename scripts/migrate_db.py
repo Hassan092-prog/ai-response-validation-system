@@ -1,6 +1,14 @@
-import sqlite3
+"""One-off upgrade for databases created before the score columns existed.
+
+Adds status/score columns and indexes to `evaluations`, then copies the scores out of
+result_json into the new columns. Safe to run more than once. New installs don't need
+it: the app creates the current schema at startup.
+
+Usage: python scripts/migrate_db.py
+"""
 import json
 import os
+import sqlite3
 import sys
 
 # Assume the script is run from the project root
@@ -58,18 +66,18 @@ for row in rows:
         data = json.loads(result_json)
         final_score = data.get("final_score", None)
         breakdown = data.get("breakdown", {})
-        
+
         score_relevance = breakdown.get("relevance", {}).get("score", None)
         score_accuracy = breakdown.get("accuracy", {}).get("score", None)
         score_completeness = breakdown.get("completeness", {}).get("score", None)
         score_hallucination = breakdown.get("hallucination", {}).get("score", None)
-        
+
         cursor.execute("""
-            UPDATE evaluations 
+            UPDATE evaluations
             SET final_score = ?, score_relevance = ?, score_accuracy = ?, score_completeness = ?, score_hallucination = ?
             WHERE id = ?
         """, (final_score, score_relevance, score_accuracy, score_completeness, score_hallucination, eval_id))
-        
+
         updated_count += 1
     except Exception as e:
         print(f"Failed to migrate record {eval_id}: {e}")

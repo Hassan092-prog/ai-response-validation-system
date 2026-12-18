@@ -1,7 +1,11 @@
+"""HTTP routes: health, weights, single evaluations, results, history, analytics, export and text extraction.
+"""
 import io
 import json
 from unittest.mock import patch
+
 from backend.api import models
+
 
 def test_health_check(client):
     """GET /api/health returns 200 with healthy status and active provider telemetry."""
@@ -28,12 +32,12 @@ def test_weights_config_endpoints(client):
     assert get_res.status_code == 200
     initial_weights = get_res.json()
     assert "accuracy" in initial_weights
-    
+
     new_weights = {"accuracy": 50, "relevance": 20, "completeness": 15, "hallucination": 15}
     post_res = client.post("/api/config/weights", json=new_weights)
     assert post_res.status_code == 200
     assert post_res.json()["weights"]["accuracy"] == 50
-    
+
     # Restore original weights
     client.post("/api/config/weights", json=initial_weights)
 
@@ -69,7 +73,7 @@ def test_get_results_success(client, db_session):
             "hallucination": {"score": 5, "reasoning": "None", "flagged_claims": []}
         }
     }
-    
+
     record = models.EvaluationRecord(
         question="What is the speed of light?",
         ai_response="About 300,000 km/s.",
@@ -80,7 +84,7 @@ def test_get_results_success(client, db_session):
     db_session.add(record)
     db_session.commit()
     db_session.refresh(record)
-    
+
     response = client.get(f"/api/results/{record.id}")
     assert response.status_code == 200
     data = response.json()
@@ -98,7 +102,7 @@ def test_evaluation_history(client, db_session):
     )
     db_session.add_all([record1, record2])
     db_session.commit()
-    
+
     response = client.get("/api/evaluations/history?page=1&limit=10")
     assert response.status_code == 200
     data = response.json()
@@ -116,7 +120,7 @@ def test_evaluation_analytics(client, db_session):
     )
     db_session.add(record)
     db_session.commit()
-    
+
     response = client.get("/api/evaluations/analytics")
     assert response.status_code == 200
     data = response.json()
@@ -131,13 +135,13 @@ def test_evaluation_exports(client, db_session):
     )
     db_session.add(record)
     db_session.commit()
-    
+
     # Test CSV
     csv_res = client.get("/api/evaluations/export?format=csv")
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.headers["content-type"]
     assert "Final Score" in csv_res.text
-    
+
     # Test JSON
     json_res = client.get("/api/evaluations/export?format=json")
     assert json_res.status_code == 200
@@ -145,7 +149,7 @@ def test_evaluation_exports(client, db_session):
     parsed = json.loads(json_res.text)
     assert isinstance(parsed, list)
     assert "is_cached" in parsed[0]
-    
+
     # Test Invalid Format
     invalid_res = client.get("/api/evaluations/export?format=xml")
     assert invalid_res.status_code == 400
@@ -154,7 +158,7 @@ def test_extract_text_txt(client):
     """POST /api/extract-text correctly extracts text from uploaded .txt file."""
     file_content = b"This is a test source document about artificial intelligence."
     files = {"file": ("test.txt", io.BytesIO(file_content), "text/plain")}
-    
+
     response = client.post("/api/extract-text", files=files)
     assert response.status_code == 200
     assert response.json()["extracted_text"] == file_content.decode("utf-8")

@@ -1,4 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+/**
+ * Detail view of one finished batch (opened from History): summary numbers, charts of the
+ * score distribution and dimensions, and an expandable table of every row.
+ */
+import { Fragment, useState, useEffect, useMemo } from 'react';
 import { Loader2, CheckCircle2, BarChart3, Download, Eye, EyeOff, Search, AlertTriangle, XCircle, Award, X } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
@@ -630,7 +634,7 @@ const BatchAnalyticsView = ({ batchId }) => {
               </tr>
             ) : (
               filteredRecords.map(record => (
-              <React.Fragment key={record.id}>
+              <Fragment key={record.id}>
                 <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
                   <td style={{ padding: '1rem' }}>
                     <span className={`status-dot ${record.status}`}></span>
@@ -665,7 +669,7 @@ const BatchAnalyticsView = ({ batchId }) => {
                     </td>
                   </tr>
                 )}
-              </React.Fragment>
+              </Fragment>
             )))}
           </tbody>
         </table>

@@ -1,3 +1,7 @@
+/**
+ * Invite-only sign-in page: email and password, plus a Google button when the backend reports
+ * that Google sign-in is configured. There is no sign-up form; accounts are added with backend/manage_users.py.
+ */
 import { useState } from 'react'
 import { ShieldCheck, Moon, Sun, Mail, Lock, Eye, EyeOff, ArrowRight, Target, Crosshair, ListChecks, Ghost, AlertCircle, Info } from 'lucide-react'
 import './App.css'

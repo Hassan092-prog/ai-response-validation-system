@@ -1,7 +1,14 @@
+"""Groq Cloud provider (the default). Fast hosted inference with an OpenAI-style chat API.
+
+Settings: GROQ_API_KEY, GROQ_MODEL (default openai/gpt-oss-120b).
+"""
 import os
-from typing import Any, Dict, Optional
+from typing import Any
+
 from groq import Groq
+
 from backend.core.config import logger
+
 from .base import BaseLLMProvider, extract_json
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
@@ -12,9 +19,9 @@ class GroqProvider(BaseLLMProvider):
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
-        model: Optional[str] = None,
-        client: Optional[Groq] = None,
+        api_key: str | None = None,
+        model: str | None = None,
+        client: Groq | None = None,
     ):
         self._api_key = api_key or os.getenv("GROQ_API_KEY")
         self._model = model or os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL)
@@ -35,7 +42,7 @@ class GroqProvider(BaseLLMProvider):
     def model_name(self) -> str:
         return self._model
 
-    def complete_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+    def complete_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         logger.debug(f"[GroqProvider] Invoking model '{self._model}'")
         response = self.client.chat.completions.create(
             model=self._model,

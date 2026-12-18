@@ -16,8 +16,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.api import database, models
-from backend.api import security
+from backend.api import database, models, security
 from backend.core import config
 from backend.core.config import logger
 

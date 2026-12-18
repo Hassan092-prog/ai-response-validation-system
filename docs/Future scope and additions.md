@@ -1,7 +1,7 @@
 # Future Scope & Feature Roadmap: AI Response Validation System
 
 > **Document Status:** Comprehensive Roadmap & Feature Delivery Ledger  
-> **Status:** Horizons 1 & 2 Completed; Horizon 3 Defined  
+> **Status:** Horizons 1 & 2 completed (plus invite-only sign-in and self-hosting); Horizon 3 defined. Last updated December 2026.
 
 ---
 
@@ -11,7 +11,7 @@ To ensure transparency across development epochs, this ledger tracks every featu
 
 ```mermaid
 flowchart TD
-    H1["Horizon 1: Pre-Submission UI & Analytics\n(Heatmap, Telemetry, Risk Filters, Drag-Drop)"] --> H2["Horizon 2: Enterprise Engineering Roadmap\n(CI/CD, Cache, Multi-LLM, KB UI, Benchmarks & Webhooks)"]
+    H1["Horizon 1: Pre-Submission UI & Analytics\n(Heatmap, Telemetry, Risk Filters, Drag-Drop)"] --> H2["Horizon 2: Enterprise Engineering Roadmap\n(CI/CD, Cache, Multi-LLM, KB UI, Benchmarks & Webhooks, Sign-in)"]
     H2 --> H3["Horizon 3: Next Strategic Frontiers\n(Model Arena, Synthetic Data, Calibration, Distributed Celery)"]
 
     style H1 fill:#1e3a5f,stroke:#3b82f6,color:#fff
@@ -21,21 +21,22 @@ flowchart TD
 
 | Feature / Capability | Initial Target | Current Status | Delivery Details |
 | :--- | :---: | :---: | :--- |
-| **Sentence-Level Hallucination Heatmap** | Horizon 1 | **Delivered** | Color-coded sentence spans (green, yellow, red) with bidirectional source illumination in [`Results.jsx`](../frontend/src/Results.jsx). |
-| **Real-Time Telemetry & Latency Monitor** | Horizon 1 | **Delivered** | Header telemetry pill displaying backend health and roundtrip inference latency in milliseconds. |
+| **Sentence-Level Hallucination Heatmap** | Horizon 1 | **Delivered** | Sentences marked supported, unsupported or contradiction, with click-to-highlight in the source, in [`SentenceHeatmap.jsx`](../frontend/src/SentenceHeatmap.jsx). |
+| **Real-Time Telemetry & Latency Monitor** | Horizon 1 | **Delivered** | Header pill showing backend health and round-trip time to `/api/health`, plus a stopwatch while an evaluation runs. |
 | **Smart Batch Risk Filtering & Accordion** | Horizon 1 | **Delivered** | 1-click filter pills (`⚠️ Hallucinations Only`, `❌ Failed Only`, etc.) and in-row claim accordion in [`BatchUpload.jsx`](../frontend/src/BatchUpload.jsx). |
 | **Direct PDF/TXT Drag-and-Drop Ingestion** | Horizon 1 | **Delivered** | Direct file drop zone parsing text files into the Source Document textarea with word-count chips. |
-| **Automated Test Suite & GitHub Actions CI** | Horizon 2 | **Delivered** | 78 automated Pytest tests, in-memory SQLite fixtures, Ruff linter, and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). |
-| **SHA-256 Deduplication Caching Engine** | Horizon 2 | **Delivered** | Deterministic SHA-256 input hashing in [`cache.py`](../backend/core/cache.py), $<5\text{ms}$ replay clones, and telemetry tracking. |
-| **Model-Agnostic Multi-Provider LLM Layer** | Horizon 2 | **Delivered** | Provider Factory supporting Groq Cloud, local/offline Ollama, OpenAI-compatible APIs, and automatic failover. |
+| **Automated Test Suite & GitHub Actions CI** | Horizon 2 | **Delivered** | 94 automated pytest tests, in-memory SQLite fixtures, Ruff (E, F, W, I, UP, B, SIM), and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). |
+| **SHA-256 Deduplication Caching Engine** | Horizon 2 | **Delivered** | Deterministic SHA-256 input hashing in [`cache.py`](../backend/core/cache.py), instant replays without an LLM call, and cache hit-rate analytics. |
+| **Model-Agnostic Multi-Provider LLM Layer** | Horizon 2 | **Delivered** | Provider Factory supporting Groq Cloud, local/offline Ollama, OpenAI-compatible APIs, with retries and a configurable fallback provider. |
 | **Dynamic Knowledge Base Management UI** | Horizon 2 | **Delivered** | ChromaDB document catalog, sentence chunker, and semantic search playground in [`KnowledgeBase.jsx`](../frontend/src/KnowledgeBase.jsx). |
 | **Regression Benchmarking & Signed Webhooks** | Horizon 2 | **Delivered** | Golden benchmarks catalog, comparison delta engine, automated regression verdicts, and HMAC-SHA256 signed webhooks. |
+| **Invite-Only Sign-in & Self-Hosted Production** | Added | **Delivered** | Login page with email/password and optional Google sign-in, `manage_users` CLI, hardened Docker container behind nginx and WireGuard edges, daily backups. |
 
 ---
 
 ## 2. Horizon 3: Next Strategic Frontiers
 
-With the core evaluation engine, provider flexibility, caching, and CI/CD benchmarking complete, the following four initiatives represent the next strategic evolutions for the platform:
+With the core evaluation engine, provider flexibility, caching, benchmarking and sign-in complete, the following initiatives represent the next strategic evolutions for the platform:
 
 ---
 
@@ -98,3 +99,16 @@ With the core evaluation engine, provider flexibility, caching, and CI/CD benchm
 | **Synthetic Adversarial Dataset Generator** | 3–4 Days | Medium | High | Second Priority |
 | **LLM-as-a-Judge Calibration & Confusion Matrix** | 3 Days | Low | Medium | Third Priority |
 | **Distributed Celery / Redis Worker Queue** | 4–5 Days | Medium | High (for scale) | Future Scale |
+| **Reliability fixes (below)** | 1–2 Days | Low | High (trust in results) | Do before new features |
+
+---
+
+## 4. Reliability Fixes Worth Doing First
+
+These come from the [Known Limitations](architecture.md#known-limitations) list. They are small, but they affect how far the numbers can be trusted:
+
+1. **Save provider failures as `failed`.** Today a row whose LLM calls all failed is saved as `completed` with a Fail verdict, so outages show up as bad answers.
+2. **Use one pass threshold.** The verdict uses 80, while benchmark pass rates and the webhook's pass count use 70; pick one, or name them differently.
+3. **Validate the judge weights.** Reject weights that are negative or don't sum to 100, so the 50/80 thresholds keep their meaning.
+4. **Match chunk size to the embedding model.** The model reads only 256 tokens, but chunks can be 512 words; smaller chunks would make retrieval see whole chunks.
+5. **Recover unfinished work after a restart.** Re-queue rows left `pending` or `processing` at startup (a lighter step than the Celery queue in Feature 4).

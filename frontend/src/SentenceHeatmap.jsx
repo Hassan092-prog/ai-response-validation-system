@@ -1,4 +1,11 @@
-import React, { useState, useMemo } from 'react';
+/**
+ * Sentence-level view of the AI answer. Each sentence is marked supported, unsupported or
+ * contradiction by matching it (substring or word overlap, in the browser, so approximate)
+ * against the claims the hallucination judge flagged; with no flagged claims, a low overall
+ * hallucination score marks every sentence. Clicking a sentence highlights matching text in
+ * the grounding source (the source document, else the reference answer).
+ */
+import { useState, useMemo } from 'react';
 import { CheckCircle2, AlertTriangle, XCircle, Sparkles, BookOpen, X } from 'lucide-react';
 
 /**

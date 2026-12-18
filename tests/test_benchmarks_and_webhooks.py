@@ -1,6 +1,9 @@
+"""Golden benchmarks, regression verdicts, API-key checks and HMAC-signed webhooks.
+"""
 import io
 import os
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 from backend.api import models
@@ -10,7 +13,6 @@ from backend.core.webhook import (
     sign_payload,
     verify_signature,
 )
-
 
 # ==============================================================================
 # 1. Webhook Signing & Dispatch Tests

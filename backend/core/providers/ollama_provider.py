@@ -1,7 +1,15 @@
+"""Ollama provider: runs a model locally through Ollama's REST API (no API key, no internet).
+
+Settings: OLLAMA_BASE_URL (default http://localhost:11434; inside Docker "localhost" is
+the container itself, so point it at the host), OLLAMA_MODEL (default llama3.2:3b).
+"""
 import os
-from typing import Any, Dict, Optional
+from typing import Any
+
 import httpx
+
 from backend.core.config import logger
+
 from .base import BaseLLMProvider, extract_json
 
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
@@ -16,8 +24,8 @@ class OllamaProvider(BaseLLMProvider):
 
     def __init__(
         self,
-        base_url: Optional[str] = None,
-        model: Optional[str] = None,
+        base_url: str | None = None,
+        model: str | None = None,
         timeout: float = 60.0,
     ):
         self._base_url = (base_url or os.getenv("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL)).rstrip("/")
@@ -36,7 +44,7 @@ class OllamaProvider(BaseLLMProvider):
     def base_url(self) -> str:
         return self._base_url
 
-    def complete_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+    def complete_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         logger.debug(f"[OllamaProvider] Invoking local model '{self._model}' at {self._base_url}")
         endpoint = f"{self._base_url}/api/chat"
 
